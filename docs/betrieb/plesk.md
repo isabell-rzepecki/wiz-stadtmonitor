@@ -1,6 +1,6 @@
 # Betrieb auf der eigenen Domain (Plesk)
 
-Die Seite läuft unter **https://stadtmonitor-witzenhausen.de/**. GitHub Actions baut sie täglich (04:17 UTC) und bei
+Die Seite läuft unter **https://stadtmonitor-witzenhausen.de/**. GitHub Actions baut sie zweimal täglich (04:17 und 15:17 UTC) und bei
 jeder Änderung und lädt die fertige Seite per SFTP auf den Plesk-Server (`tools/plesk_hochladen.sh`). Danach zeigt
 GitHub Pages nur noch eine Weiterleitung auf die Domain. Nichts mit Nutzungsbeschränkung (Flächen der Bauleitplanung)
 liegt dafür im Repository.

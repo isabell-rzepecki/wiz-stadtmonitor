@@ -6,7 +6,8 @@ Quellen (config/stadt.json, Abschnitt strukturdaten):
   nicht im Repository) liegt nur der Auszug.
 - Wegweiser Kommune (Bertelsmann Stiftung, CC0 1.0): Werte der Stadt, des Kreises und der Vergleichskommunen gleichen
   Demografietyps über die friendlyUrls. Die Schnittstelle ist nicht versioniert; weicht info.version der OpenAPI-
-  Beschreibung von wegweiser.api_version ab, bricht der Abruf ab.
+  Beschreibung von wegweiser.api_version ab, bricht der Abruf ab. Steht dort nur ein unausgefüllter Platzhalter,
+  genügt es, dass alle genutzten Pfade vorhanden sind (schnittstelle_pruefen).
 
 Übertragung auf die Ortsbezirke (Gemarkungen): Zellmittelpunkt in der Fläche; Grenzzellen mit Flächenanteil in
 zuordnung.tsv und audit_raumabgleich.tsv. Alle Werte je Ortsbezirk und für die Stadt aus den Zellen tragen
@@ -19,6 +20,7 @@ import csv
 import hashlib
 import io
 import json
+import re
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -136,15 +138,35 @@ def _json(url):
     return json.loads(body), body
 
 
+# Pfade der OpenAPI-Beschreibung, die der Abruf nutzt. Gibt die Schnittstelle statt einer Versionsnummer nur den
+# unausgefüllten Platzhalter ihres Build-Systems zurück (beobachtet ab 11/2026: „${project.version}“), entscheidet,
+# ob diese Pfade vorhanden sind; eine andere echte Versionsnummer bricht weiterhin ab.
+WEGWEISER_PFADE = ("/rest/statistics/version", "/rest/region/get/{friendlyUrl}", "/rest/indicator/get/{friendlyUrl}",
+                   "/rest/export/{friendlyUrl}.{format}")
+
+
+def schnittstelle_pruefen(api):
+    """Bricht ab, wenn die OpenAPI-Beschreibung des Wegweisers nicht zur erwarteten Schnittstelle passt."""
+    version = str(api.get("info", {}).get("version") or "")
+    if version == WW["api_version"]:
+        return
+    if re.fullmatch(r"\$\{[^}]*\}", version):
+        fehlt = [p for p in WEGWEISER_PFADE if p not in (api.get("paths") or {})]
+        if not fehlt:
+            return
+        raise SystemExit(f"Wegweiser Kommune: Schnittstelle geändert (info.version ohne Wert, es fehlen {', '.join(fehlt)}). "
+                         "Abruf abgebrochen; Indikatoren und friendlyUrls prüfen.")
+    raise SystemExit(f"Wegweiser Kommune: Schnittstelle geändert (info.version {version}, erwartet {WW['api_version']}). "
+                     "Abruf abgebrochen; Indikatoren und friendlyUrls prüfen, dann wegweiser.api_version anpassen.")
+
+
 def fetch_wegweiser():
     RAW.mkdir(parents=True, exist_ok=True)
     api, body = _json(WW["openapi"])
     version = api.get("info", {}).get("version")
     _protokoll({"quelle": "wegweiser_openapi", "url": WW["openapi"], "zeit": jetzt(), "http_status": 200, "zeilen": "",
                 "sha256": hashlib.sha256(body).hexdigest(), "info_version": version})
-    if version != WW["api_version"]:
-        raise SystemExit(f"Wegweiser Kommune: Schnittstelle geändert (info.version {version}, erwartet {WW['api_version']}). "
-                         "Abruf abgebrochen; Indikatoren und friendlyUrls prüfen, dann wegweiser.api_version anpassen.")
+    schnittstelle_pruefen(api)
     ziel = RAW / "wegweiser"
     ziel.mkdir(exist_ok=True)
     if _frisch(ziel / "regionen.json", WEGWEISER_ALTER) and all(_frisch(ziel / f"{i}.csv", WEGWEISER_ALTER) for i in WW["indikatoren"]):

@@ -99,6 +99,17 @@ class Wegweiser(unittest.TestCase):
                 sd.fetch_wegweiser()
         self.assertIn("9.9.9", str(e.exception))
 
+    def test_platzhalter_statt_version(self):
+        pfade = {p: {} for p in sd.WEGWEISER_PFADE}
+        sd.schnittstelle_pruefen({"info": {"version": sd.WW["api_version"]}})
+        sd.schnittstelle_pruefen({"info": {"version": "${project.version}"}, "paths": pfade})  # Platzhalter, Pfade da
+        with self.assertRaises(SystemExit) as e:
+            sd.schnittstelle_pruefen({"info": {"version": "${project.version}"}, "paths": dict(list(pfade.items())[1:])})
+        self.assertIn("/rest/statistics/version", str(e.exception))
+        for v in ("3.13.0", "", None, "${a}x"):
+            with self.assertRaises(SystemExit):
+                sd.schnittstelle_pruefen({"info": {"version": v}, "paths": pfade})
+
 
 class Konfiguration(unittest.TestCase):
     def test_vertrag_und_entscheidungen(self):

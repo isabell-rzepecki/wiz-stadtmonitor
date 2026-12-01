@@ -5,7 +5,10 @@ name: Daten und Seite
 
 on:
   schedule:
+    # Zwei Termine: GitHub startet geplante Läufe oft Stunden später (11/2026: meist 12–16 Uhr UTC, einmal 22:48).
+    # Der zweite Lauf holt am Nachmittag veröffentlichte Einladungen noch am selben Tag; Vorhandenes lädt er nicht neu.
     - cron: "17 4 * * *"   # täglich 04:17 UTC
+    - cron: "17 15 * * *"  # täglich 15:17 UTC
   push:
   workflow_dispatch:
 

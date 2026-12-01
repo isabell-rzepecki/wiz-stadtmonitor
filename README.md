@@ -91,7 +91,7 @@ Prüfschritte auf Geräten (Android, iOS, Screenreader): [`docs/pruefung-wohnen.
 
 ## Aktualisierung
 
-Der Workflow `.github/workflows/pages.yml` läuft täglich um 04:17 UTC und bei jedem Push. Er führt `python -m pipeline all` aus (Schritte: `python -m pipeline` ohne Angabe):
+Der Workflow `.github/workflows/pages.yml` läuft täglich um 04:17 und 15:17 UTC (GitHub startet geplante Läufe oft mit Verzögerung) und bei jedem Push. Er führt `python -m pipeline all` aus (Schritte: `python -m pipeline` ohne Angabe):
 
 1. Abruf und Ableitung je Quelle: Einladungen, Bauleitplanung, Gemarkungen, Lagebezeichnungen, Gebäude und Gesellschaften, Umwelt, Wohnen, Wahlen, Beteiligung, Wanderung, 3D-Gebäude. Scheitert ein Abruf oder liefert er einen Fehlerbericht, bleibt der letzte Stand;
 2. Aufbau der Vorgänge;
