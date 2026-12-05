@@ -13,6 +13,8 @@ python3 -c "from pathlib import Path; from pipeline import site; site.build(Path
 cp tests/fixtures/vorgaenge.json "$TMP/test/data/export/vorgaenge.json"
 # Seiten je Vorgang zu den Testdaten (pipeline/vorgangsseiten.py)
 python3 -c "from pathlib import Path; from unittest import mock; from pipeline import config, vorgangsseiten; mock.patch.object(config, 'EXPORT', Path('$TMP/test/data/export')).start(); vorgangsseiten.erzeugen(Path('$TMP/test'))"
+# Unterseiten zum Block „Aktuell“ zu den Testdaten (pipeline/aktuellseiten.py; Stand der Testdaten 23.10.2026)
+python3 -c "from pathlib import Path; from unittest import mock; from pipeline import config, aktuellseiten; mock.patch.object(config, 'EXPORT', Path('$TMP/test/data/export')).start(); aktuellseiten.erzeugen(Path('$TMP/test'))"
 # Kalender und Feeds zu den Testdaten (pipeline/abo.py), Stand fest wie die Uhr im Browsertest
 python3 -c "import json; from pathlib import Path; from pipeline import abo; abo.schreiben(json.load(open('tests/fixtures/vorgaenge.json', encoding='utf-8')), '2026-10-24T10:00:00Z', Path('$TMP/test/data/export/abo'))"
 # Kartenebene Bauleitplanung: eine erfundene Testfläche (keine Daten der Stadt; deren Umringe liegen nicht im Repository)

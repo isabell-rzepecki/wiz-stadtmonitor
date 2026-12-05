@@ -514,6 +514,35 @@ html { font-synthesis: none; }
 .toggle[hidden], .intro-actions .btn[hidden] { display: none; }
 .intro .intro-lead { font: 400 20px/1.35 var(--font-display); margin: 2px 0 14px; }
 .intro .intro-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+/* Block „Aktuell in <Stadt>“ im Startfenster (app.js aktuellHtml; Übernahme aus dem Ratsatlas, 05.12.2026) */
+.aktuell { margin: 0 0 16px; }
+.aktuell > summary { cursor: pointer; font: 400 18px/1.3 var(--font-display); color: var(--accent-ink); padding: 4px 0 8px; }
+.akt-card { border: 1px solid var(--border-alt); border-left: 3px solid var(--accent-ink); border-radius: var(--radius-s); background: var(--solid); padding: 10px 12px 10px; margin: 0 0 10px; }
+.akt-card-neu { border-left-color: var(--hoch); }
+.akt-h { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 15px; margin: 0 0 4px; }
+.akt-icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none; background: var(--accent-tint); color: var(--accent-ink); }
+.akt-card-neu .akt-icon { background: rgba(31, 122, 77, 0.12); color: var(--hoch); }
+.akt-icon .icon { width: 16px; height: 16px; }
+.akt-zusatz { font-weight: 400; font-size: 13px; color: var(--text-muted); }
+.akt-list { list-style: none; margin: 0; padding: 0; }
+.akt-list > li { padding: 7px 0; border-top: 1px solid var(--border-alt); }
+.akt-list > li:first-child { border-top: 0; }
+.akt-sitzung { display: flex; align-items: center; gap: 10px; }
+.akt-cal { flex: none; width: 42px; padding: 3px 0 4px; border-radius: 10px; text-align: center; font-size: 11.5px; line-height: 1.1; background: var(--accent-tint); color: var(--accent-ink); }
+.akt-cal b { display: block; font-size: 17px; line-height: 1.15; }
+.akt-body { flex: 1; min-width: 0; }
+.akt-title { display: block; font-weight: 700; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.akt-meta { display: block; font-size: 12.5px; color: var(--text-muted); }
+.akt-to { flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: var(--accent-ink); border: 1px solid var(--border-alt); }
+.akt-to:hover, .akt-to:focus-visible { background: var(--accent-tint); }
+.akt-open { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.akt-open:hover .akt-title, .akt-open:focus-visible .akt-title { color: var(--accent-ink); text-decoration: underline; }
+.akt-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 400; }
+.akt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; }
+.akt-chip { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; line-height: 1.7; background: var(--accent-tint); color: var(--accent-ink); }
+.akt-chip-ort { background: rgba(31, 122, 77, 0.12); color: #1a6640; }
+.akt-date { font-size: 12px; color: var(--text-muted); }
+.akt-cta { display: flex; justify-content: center; margin-top: 8px; text-align: center; }
 .map-legend .swatch-plan { border-radius: 2px; background: rgba(244, 114, 107, 0.25); border: 1.5px solid #b8352e; box-shadow: none; }
 .map-legend .swatch-fplan { border-radius: 2px; background: rgba(74, 90, 138, 0.2); border: 1.5px dashed #4a5a8a; box-shadow: none; }
 .map-legend .hint { max-width: 240px; }
