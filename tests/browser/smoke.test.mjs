@@ -264,6 +264,40 @@ test("Unterseiten „Nächste Sitzungen“ und „Neu auf der Tagesordnung“: K
   }
 });
 
+test("Seiten je Ortsteil und je Gremium: Vorgänge als kompakte Zeilen, Navigation „Auf dieser Seite“ mit Filter (ß und Umlaute gleich), ohne Verstöße und ohne seitliches Scrollen bei 1440 und 390 px", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, bypassCSP: true });  // axe als Skript
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(String(e)));
+    await page.goto(SITE + "ortsteil/gertenbach/", { waitUntil: "load" });
+    assert.equal(await page.locator(".sn-filter").isVisible(), true, "Filter nur mit Skript, hier sichtbar");
+    assert.equal(await page.locator("li.vl").count(), 1);
+    assert.equal(await page.locator(".vl-stand").first().textContent(), "angekündigt");
+    // ß wie ss, Umlaute wie ihr Grundbuchstabe
+    await page.fill("#sn-suche", "uberplanmassigen");
+    assert.equal(await page.locator(".sn-treffer").textContent(), "1 von 1");
+    await page.fill("#sn-suche", "gibt es nicht");
+    assert.equal(await page.locator(".sn-treffer").textContent(), "0 von 1");
+    assert.equal(await page.locator(".vl-monat").isHidden(), true, "Monat ohne Treffer ausgeblendet");
+    await page.fill("#sn-suche", "");
+    assert.equal(await page.locator(".vl-monat").isVisible(), true);
+    // Navigation: auf breiten Bildschirmen links neben dem Text, schmal oben klebend
+    const lage = await page.locator(".seiten-nav").evaluate((n) => getComputedStyle(n).position);
+    assert.equal(lage, width >= 1260 ? "fixed" : "sticky");
+    await page.locator('.vl-mehr > summary').first().click();
+    assert.match(await page.locator(".vl-mehr").first().textContent(), /Beratungsfolge laut Einladungen/);
+    assert.deepEqual(await axe(page), [], `ortsteil bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await page.goto(SITE + "gremium/stvv/", { waitUntil: "load" });
+    // Filter nur, wenn es Tagesordnungspunkte zu filtern gibt
+    assert.equal(await page.locator(".sn-filter").isVisible(), (await page.locator(".tops > li").count()) > 0);
+    assert.deepEqual(await axe(page), [], `gremium bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
 test("Termine: kommende Sitzungen mit Tagesordnung", async () => {
   const page = await open(SITE);
   await page.locator('[data-mega="mega-politik"]').click();

@@ -31,7 +31,16 @@ class Ortsteilseiten(unittest.TestCase):
             for v in daten["vorgaenge"]:
                 if v["verfahrenspunkt"]:
                     self.assertNotIn(v["name"], seite)
-            self.assertNotIn("<script", seite)
+            # nur das eigene Skript der Navigation „Auf dieser Seite“, kein Inline-Skript; ohne Skript bleibt das Filterfeld aus
+            self.assertEqual(re.findall(r"<script[^>]*>", seite), ['<script src="../../seitennav.js" defer>'])
+            self.assertIn('<p class="sn-filter" hidden>', seite)
+            self.assertIn('<li><a href="#m2026-11">November 2026 <span>1</span></a></li>', seite)
+            # Vorgänge als kompakte Zeilen (Übernahme aus dem Ratsatlas, 05.12.2026): Stand-Chip, Titel mit Link, Mehr
+            self.assertIn('<span class="vl-ref">STV/066/2026</span><span class="vl-stand st-ank">angekündigt</span>', seite)
+            self.assertIn('<p class="vl-titel"><a href="../../vorgang/stv-066-2026/">', seite)
+            self.assertIn('<a href="../../?gebiet=ortsteil:gertenbach#STV/066/2026">Karte</a>', seite)
+            self.assertIn("Ortsbezug: Ortsteil: Gertenbach (Ort erschlossen)", seite)
+            self.assertNotIn("entschieden", seite.lower())
             self.assertIn("Zahlen zum Ortsteil", seite)  # Strukturdaten aus dem Repository
             uebersicht = (out / "ortsteile" / "index.html").read_text(encoding="utf-8")
             self.assertEqual(len(re.findall(r'href="\.\./ortsteil/[^/]+/"', uebersicht)), len(config.STADT["ortsteile"]))
@@ -73,7 +82,8 @@ class Ortsteilseiten(unittest.TestCase):
             kommend = [s for s in daten["sitzungen"] if s.get("gremium_id") == "STVV" and s["date"] >= stand]
             self.assertIn(f"Nächste Sitzungen ({len(kommend)})", seite)
             self.assertIn('href="../../?gremium=Stadtverordnetenversammlung"', seite)
-            self.assertNotIn("<script", seite)
+            self.assertEqual(re.findall(r"<script[^>]*>", seite), ['<script src="../../seitennav.js" defer>'])
+            self.assertIn('<label for="sn-suche">Tagesordnungen filtern</label>', seite)
             uebersicht = (out / "gremien" / "index.html").read_text(encoding="utf-8")
             self.assertIn('href="../gremium/stvv/"', uebersicht)
             self.assertIn("Frühere Ausschüsse", uebersicht)
