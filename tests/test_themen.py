@@ -1,0 +1,144 @@
+"""Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, 05.12.2026) mit erfundenen Daten: Regeln aus
+Gremium und Titel, erste passende Regel, Strang „sonst“, Pläne, Zeitraum, Seiten nur mit Freigabe, Stichprobe."""
+import copy
+import json
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from pipeline import config, site, themen
+
+
+def _s(sid, datum, gremium_id, gremium="Gremium", **kw):
+    return {"id": sid, "date": datum, "gremium_id": gremium_id, "gremium": gremium, "time": "19:00",
+            "veroeffentlicht": datum, "pdf": f"https://example.org/{sid}.pdf", **kw}
+
+
+def _v(ref, name, stationen, **kw):
+    return {"reference": ref, "name": name, "locations": [], "verfahrenspunkt": False,
+            "process": [{"sitzung": s, "date": d, "gremium": "Gremium", "top": "1", "titel": name} for s, d in stationen],
+            **kw}
+
+
+DATEN = {
+    "meta": {"generated_at": "2026-12-05T04:30:00+00:00"},
+    "sitzungen": [_s("s1", "2026-11-10", "BV", "Bau-, Verkehrs-, Umwelt- und Energieausschuss"),
+                  _s("s2", "2026-12-15", "STVV", "Stadtverordnetenversammlung"),
+                  _s("s3", "2025-02-01", "BV-2021", "Bau- und Verkehrsausschuss"),
+                  _s("s4", "2024-03-01", "BV-2021", "Bau- und Verkehrsausschuss")],
+    "vorgaenge": [
+        _v("A/1", "[Test] Sanierung der Brücke über die Werra", [("s1", "2026-11-10"), ("s2", "2026-12-15")]),
+        _v("A/2", "[Test] Photovoltaik auf dem Rathausdach", [("s1", "2026-11-10")]),
+        _v("A/3", "[Test] Bericht des Bauamts", [("s3", "2025-02-01")]),
+        _v("A/4", "[Test] Bericht ohne Bezug", [("s2", "2026-12-15")]),
+        _v("A/5", "[Test] Ein Plan", [("s2", "2026-12-15")], plans=[{"key": "bplan:1"}]),
+        _v("A/6", "[Test] Eröffnung", [("s1", "2026-11-10")], verfahrenspunkt=True),
+        _v("A/7", "[Test] Straße vor Beginn der Daten", [("s4", "2024-03-01")]),
+        _v("A/9", "[Test] Gehweg am Markt", [("s3", "2025-02-01")]),
+    ],
+}
+
+
+def _thema(key):
+    return next(t for t in themen.themen() if t["key"] == key)
+
+
+class Konfiguration(unittest.TestCase):
+    def test_themen(self):
+        liste = themen.themen()
+        self.assertEqual([t["key"] for t in liste], ["bauen-verkehr-umwelt", "soziales-familie-jugend-sport",
+                                                     "stadtentwicklung-tourismus-kultur", "haushalt-finanzen",
+                                                     "feuerwehr-sicherheit"])
+        gremien = {g["id"] for g in config.STADT["gremien"]}
+        for t in liste:
+            straenge = {s["key"] for s in t["straenge"]}
+            self.assertTrue(all(r["strang"] in straenge for r in t["regeln"]), t["key"])
+            self.assertTrue(t["sonst"] is None or t["sonst"] in straenge, t["key"])
+            self.assertLessEqual(set(t["gremien"]), gremien, t["key"])
+            for r in t["regeln"]:
+                if r.get("titel"):
+                    re.compile(r["titel"])
+            re.compile(t["kandidat"])
+            self.assertIn("{stadt}", t["lead"])
+        # vor der Prüfung der Stichprobe von Hand ist kein Thema freigegeben
+        self.assertEqual(themen.freigegeben(), [])
+
+
+class Zuordnung(unittest.TestCase):
+    def test_regeln_reihenfolge_sonst_plaene_zeitraum(self):
+        st = themen.zuordnen(_thema("bauen-verkehr-umwelt"), DATEN)
+        refs = {k: [v["reference"] for v in x] for k, x in st.items()}
+        # Plan vor Titel; erste passende Regel (Energie vor Verkehr: „Brücke“ nur Verkehr); „sonst“ nur aus den Gremien
+        self.assertEqual(refs["bauleitplanung"], ["A/5"])
+        self.assertEqual(refs["energie-umwelt"], ["A/2"])
+        self.assertEqual(refs["verkehr"], ["A/1", "A/9"])   # neueste zuerst
+        self.assertEqual(refs["bauen-weitere"], ["A/3"])   # Vorgängerausschuss BV-2021 zählt
+        alle = [r for x in refs.values() for r in x]
+        self.assertNotIn("A/4", alle)                       # weder Merkmal noch Gremium des Themas
+        self.assertNotIn("A/6", alle)                       # Verfahrenspunkt
+        self.assertNotIn("A/7", alle)                       # vor Beginn der Daten (Juli 2024)
+
+    def test_stichprobe_fest_mit_gegenprobe(self):
+        daten = copy.deepcopy(DATEN)
+        daten["vorgaenge"].append(_v("A/8", "[Test] Neuer Spielplatz am Bauhof", [("s2", "2026-12-15")]))
+        a = themen.stichprobe(_thema("bauen-verkehr-umwelt"), daten)
+        b = themen.stichprobe(_thema("bauen-verkehr-umwelt"), daten)
+        self.assertEqual([z["v"]["reference"] for z in a], [z["v"]["reference"] for z in b])
+        gegen = [z["v"]["reference"] for z in a if z["art"].startswith("nicht")]
+        self.assertIn("A/8", gegen)                         # „bau“ im Titel, aber keine Regel
+
+
+class Seiten(unittest.TestCase):
+    def _bauen(self, frei):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        export = Path(tmp.name) / "export"
+        export.mkdir()
+        (export / "vorgaenge.json").write_text(json.dumps(DATEN), encoding="utf-8")
+        out = Path(tmp.name) / "out"
+        cfg = copy.deepcopy(config.STADT)
+        cfg["themen"]["freigegeben"] = frei
+        with mock.patch.object(config, "EXPORT", export), mock.patch.object(config, "STADT", cfg):
+            return out, themen.erzeugen(out)
+
+    def test_ohne_freigabe_keine_seiten(self):
+        out, pfade = self._bauen([])
+        self.assertEqual(pfade, [])
+        self.assertFalse((out / "thema").exists())
+
+    def test_seite_mit_freigabe(self):
+        out, pfade = self._bauen(["bauen-verkehr-umwelt"])
+        self.assertEqual(pfade, ["thema/index.html", "thema/bauen-verkehr-umwelt/index.html"])
+        seite = (out / "thema" / "bauen-verkehr-umwelt" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<h1>Bauen, Verkehr und Umwelt</h1>", seite)
+        self.assertIn("5 Vorgänge seit 1. Juli 2024, davon 3 mit Beratung seit Beginn der Wahlperiode", seite)
+        self.assertIn('<li><a href="#s-verkehr">Straßen, Wege und Verkehr <span>2</span></a></li>', seite)
+        self.assertIn("Grund: Titel nennt Straße", seite)
+        # Trenner zwischen den Vorgängen seit Beginn der Wahlperiode und den älteren im selben Strang
+        verkehr = seite[seite.index('id="s-verkehr"'):seite.index('id="s-bauvorhaben"')]
+        self.assertLess(verkehr.index("Brücke"), verkehr.index('<li class="vl-trenner">Vor der Wahlperiode ab 1. April 2026</li>'))
+        self.assertLess(verkehr.index("vl-trenner"), verkehr.index("Gehweg am Markt"))
+        self.assertIn('href="../../vorgang/a-1/"', seite)
+        self.assertIn("Nächste Sitzungen (1)", seite)       # Stadtverordnetenversammlung mit A/1, A/5 auf der Tagesordnung
+        self.assertIn('<figure class="thema-monate">', seite)
+        self.assertNotIn("entschieden", seite.lower())
+        self.assertEqual(re.findall(r"<script[^>]*>", seite), ['<script src="../../seitennav.js" defer>'])
+        ics = (out / "thema" / "bauen-verkehr-umwelt" / "termine.ics").read_text(encoding="utf-8")
+        self.assertIn("BEGIN:VCALENDAR", ics)
+        self.assertIn("X-WR-CALNAME:Stadtmonitor: Bauen\\, Verkehr und Umwelt", ics)
+        uebersicht = (out / "thema" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="bauen-verkehr-umwelt/">Bauen, Verkehr und Umwelt</a>', uebersicht)
+
+    def test_menue_und_sitemap_ohne_freigabe(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = site.build(Path(d) / "_site", mit_daten=False)
+            index = (out / "index.html").read_text(encoding="utf-8")
+            self.assertNotIn('href="thema/"', index)
+            self.assertNotIn("<!-- themen -->", index)
+            self.assertNotIn("/thema/", (out / "sitemap.xml").read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1457,5 +1457,246 @@
       15,
       20
     ]
+  },
+  "themen": {
+    "_hinweis": "Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, Entscheidungen 05.12.2026): je Thema Stränge mit festen Regeln aus Gremium und Wörtern im Titel, erste passende Regel gilt. Regel: titel (regulärer Ausdruck, ohne Groß- und Kleinschreibung, auch auf die Titel der Tagesordnungspunkte), gremien (Kennungen; beide Angaben zusammen: beides muss zutreffen), plaene (true: Vorgang mit Bebauungsplan oder FNP). sonst: Strang für Vorgänge aus den Gremien des Themas ohne Treffer. Seiten und Kalender nur für Themen in freigegeben (nach Prüfung der Stichprobe von Hand, tools/themen_pruefbogen.py).",
+    "freigegeben": [],
+    "seit": "2024-07-01",
+    "liste": [
+      {
+        "key": "bauen-verkehr-umwelt", "kandidat": "bau|weg|platz|gebäude|anlage|gelände|fläche|licht|kanal|park|lärm",
+        "titel": "Bauen, Verkehr und Umwelt",
+        "symbol": "home",
+        "lead": "Welche Vorgänge betreffen Bebauungspläne, Bauvorhaben, Straßen und Wege, Energie und Umwelt in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
+        "gremien": [
+          "BV",
+          "BV-2021"
+        ],
+        "straenge": [
+          {
+            "key": "bauleitplanung",
+            "titel": "Bauleitplanung",
+            "grund": "Bebauungsplan oder Flächennutzungsplan (Plannummer erkannt oder im Titel genannt)"
+          },
+          {
+            "key": "energie-umwelt",
+            "titel": "Energie, Klima und Umwelt",
+            "grund": "Titel nennt Energie, Wärme, Photovoltaik, Klima, Umwelt, Wald, Bäume, Wasser, Abwasser o. Ä."
+          },
+          {
+            "key": "verkehr",
+            "titel": "Straßen, Wege und Verkehr",
+            "grund": "Titel nennt Straße, Weg, Radverkehr, Parken, Verkehr, Brücke, Beleuchtung o. Ä."
+          },
+          {
+            "key": "bauvorhaben",
+            "titel": "Bauvorhaben, Gebäude und Grundstücke",
+            "grund": "Titel nennt Sanierung, Neubau, Umbau, Baugebiet, Erschließung, Grundstück o. Ä."
+          },
+          {
+            "key": "bauen-weitere",
+            "titel": "Weitere Vorgänge aus dem Bauausschuss",
+            "grund": "beraten im Bau-, Verkehrs-, Umwelt- und Energieausschuss (bis März 2026 Bau- und Verkehrsausschuss), ohne eines der Merkmale oben"
+          }
+        ],
+        "regeln": [
+          {
+            "strang": "bauleitplanung",
+            "plaene": true
+          },
+          {
+            "strang": "bauleitplanung",
+            "titel": "Bebauungsplan|Flächennutzungsplan|Bauleitplan|B-Plan|Veränderungssperre|Vorkaufsrecht|Innenbereichssatzung|Außenbereichssatzung"
+          },
+          {
+            "strang": "energie-umwelt",
+            "titel": "Energie|Photovoltaik|PV-Anlage|Solar|Windkraft|Windenergie|Nahwärme|Wärmeplan|Klima|Umwelt|Naturschutz|Bäume|Baumschutz|Wald|Hochwasser|Gewässer|Abwasser|Trinkwasser|Wasserversorgung|Abfall|Ausgleichsfläche"
+          },
+          {
+            "strang": "verkehr",
+            "titel": "Straße|Gehweg|Radweg|Radverkehr|Fahrrad|Parkplatz|Parken|Verkehr|Tempo|Geschwindigkeit|Bushaltestelle|ÖPNV|Brücke|Kreisel|Straßenbeleuchtung|Winterdienst|Wirtschaftsweg"
+          },
+          {
+            "strang": "bauvorhaben",
+            "titel": "Sanierung|Neubau|Umbau|Anbau|Baugebiet|Erschließung|Grundstück|Bauvorhaben|Bauantrag|Dorfgemeinschaftshaus|Friedhof"
+          }
+        ],
+        "sonst": "bauen-weitere"
+      },
+      {
+        "key": "soziales-familie-jugend-sport", "kandidat": "familie|eltern|alter|verein|bürger|hilfe|gemeinschaft|spiel|freizeit|treff",
+        "titel": "Soziales, Familie, Jugend und Sport",
+        "symbol": "people",
+        "lead": "Welche Vorgänge betreffen Kinder, Jugendliche, Familien, Seniorinnen und Senioren, Integration und Sport in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
+        "gremien": [
+          "SozA",
+          "SozA-2021",
+          "Jugendrat",
+          "Seniorenrat",
+          "AB"
+        ],
+        "straenge": [
+          {
+            "key": "kinder-jugend",
+            "titel": "Kinder, Jugend und Schule",
+            "grund": "Titel nennt Kita, Kinder, Jugend, Schule, Spielplatz, Betreuung o. Ä."
+          },
+          {
+            "key": "soziales",
+            "titel": "Senioren, Soziales und Integration",
+            "grund": "Titel nennt Senioren, Soziales, Integration, Pflege, Gesundheit, Inklusion, Ehrenamt o. Ä."
+          },
+          {
+            "key": "sport",
+            "titel": "Sport und Freizeit",
+            "grund": "Titel nennt Sport, Turnhalle, Schwimmbad, Freibad, Sportplatz o. Ä."
+          },
+          {
+            "key": "soziales-weitere",
+            "titel": "Weitere Vorgänge aus Sozialausschuss und Beiräten",
+            "grund": "beraten im Sozialausschuss, im Jugendrat, Seniorenrat oder Ausländerbeirat, ohne eines der Merkmale oben"
+          }
+        ],
+        "regeln": [
+          {
+            "strang": "kinder-jugend",
+            "titel": "Kita|Kindertages|Kindergarten|Kinder|Jugend|Schul|Spielplatz|Ferienspiel|Betreuung"
+          },
+          {
+            "strang": "soziales",
+            "titel": "Senior|Sozial|Integration|Ausländer|Geflüchtet|Flüchtling|Obdach|Pflege|Gesundheit|Ärzt|Arztpraxis|Inklusion|Barrierefrei|Ehrenamt|Tafel"
+          },
+          {
+            "strang": "sport",
+            "titel": "Sport|Turnhalle|Schwimmbad|Freibad|Hallenbad|Sportplatz|Bolzplatz"
+          }
+        ],
+        "sonst": "soziales-weitere"
+      },
+      {
+        "key": "stadtentwicklung-tourismus-kultur", "kandidat": "markt|zentrum|dorf|entwicklung|konzept|fest|kunst|geschichte|gäste|attraktiv",
+        "titel": "Stadtentwicklung, Tourismus und Kultur",
+        "symbol": "flag",
+        "lead": "Welche Vorgänge betreffen die Entwicklung der Innenstadt und der Dörfer, Tourismus, Kultur und Feste in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
+        "gremien": [
+          "STE",
+          "StUUE-2021"
+        ],
+        "straenge": [
+          {
+            "key": "stadtentwicklung",
+            "titel": "Innenstadt, Dorf- und Stadtentwicklung",
+            "grund": "Titel nennt Stadtentwicklung, Innenstadt, Altstadt, Dorfentwicklung, Leerstand, Einzelhandel, Gewerbe o. Ä."
+          },
+          {
+            "key": "tourismus-kultur",
+            "titel": "Tourismus, Kultur und Feste",
+            "grund": "Titel nennt Tourismus, Kultur, Museum, Bibliothek, Kirschenmarkt, Feste, Städtepartnerschaft, Denkmal o. Ä."
+          },
+          {
+            "key": "stadtentwicklung-weitere",
+            "titel": "Weitere Vorgänge aus dem Ausschuss",
+            "grund": "beraten im Ausschuss für Stadtentwicklung, Tourismus und Kultur (bis März 2026 Stadtentwicklungs-, Umwelt- und Energieausschuss), ohne eines der Merkmale oben"
+          }
+        ],
+        "regeln": [
+          {
+            "strang": "stadtentwicklung",
+            "titel": "Stadtentwicklung|Innenstadt|Altstadt|Dorfentwicklung|Dorferneuerung|Stadtumbau|Städtebau|Leerstand|Marktplatz|Leitbild|Einzelhandel|Gewerbe|Wirtschaftsförderung|Förderprogramm"
+          },
+          {
+            "strang": "tourismus-kultur",
+            "titel": "Touris|Kultur|Museum|Bibliothek|Kirschenmarkt|Kirmes|Stadtfest|Dorffest|Weihnachtsmarkt|Veranstaltung|Musik|Theater|Städtepartner|Partnerstadt|Denkmal|Gästeführ|Wanderweg"
+          }
+        ],
+        "sonst": "stadtentwicklung-weitere"
+      },
+      {
+        "key": "haushalt-finanzen", "kandidat": "mittel|kosten|finanz|zuschuss|förder|kredit|darlehen|euro|ausgabe|einnahme|vergabe",
+        "titel": "Haushalt und Finanzen",
+        "symbol": "chart",
+        "lead": "Welche Vorgänge betreffen den Haushalt, Nachträge, Jahresabschlüsse, über- und außerplanmäßige Ausgaben, Gebühren, Beiträge und Steuern in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
+        "gremien": [
+          "HFR",
+          "HFR-2021"
+        ],
+        "straenge": [
+          {
+            "key": "haushalt",
+            "titel": "Haushalt, Nachträge und Jahresabschlüsse",
+            "grund": "Titel nennt Haushalt, Nachtrag, Jahresabschluss, Investitionsprogramm, Haushaltssicherung o. Ä."
+          },
+          {
+            "key": "ausgaben",
+            "titel": "Über- und außerplanmäßige Ausgaben",
+            "grund": "Titel nennt eine über- oder außerplanmäßige Ausgabe oder Mittelbereitstellung"
+          },
+          {
+            "key": "abgaben",
+            "titel": "Gebühren, Beiträge und Steuern",
+            "grund": "Titel nennt Gebühren, Beiträge, Steuern, Hebesätze oder Entgelte"
+          },
+          {
+            "key": "beteiligungen",
+            "titel": "Stadtwerke, Eigenbetriebe und Beteiligungen",
+            "grund": "Titel nennt Stadtwerke, Eigenbetrieb, Wirtschaftsplan, Beteiligungsbericht, Zweckverband o. Ä."
+          },
+          {
+            "key": "haushalt-weitere",
+            "titel": "Weitere Vorgänge aus dem Haupt- und Finanzausschuss",
+            "grund": "beraten im Haupt-, Finanz-, Rechts-, Digitalisierungs- und Wirtschaftsausschuss (bis März 2026 Haupt-, Finanz- und Rechtsausschuss), ohne eines der Merkmale oben"
+          }
+        ],
+        "regeln": [
+          {
+            "strang": "ausgaben",
+            "titel": "überplanmäßig|außerplanmäßig|Mittelbereitstellung"
+          },
+          {
+            "strang": "haushalt",
+            "titel": "Haushalt|Nachtrag|Jahresabschluss|Investitionsprogramm|Finanzplan|Eröffnungsbilanz|Schlussbericht"
+          },
+          {
+            "strang": "abgaben",
+            "titel": "Gebühr|Beitragssatzung|Beiträge|Steuer|Hebesatz|Entgelt|Satzung über die Erhebung"
+          },
+          {
+            "strang": "beteiligungen",
+            "titel": "Stadtwerke|Eigenbetrieb|Wirtschaftsplan|Beteiligungsbericht|Zweckverband|GmbH"
+          }
+        ],
+        "sonst": "haushalt-weitere"
+      },
+      {
+        "key": "feuerwehr-sicherheit", "kandidat": "brand|wehr|rettung|notfall|ordnung|unfall|gefahr|einsatz",
+        "titel": "Feuerwehr und Sicherheit",
+        "symbol": "flag",
+        "lead": "Welche Vorgänge betreffen die Feuerwehren, den Brand- und Katastrophenschutz und die öffentliche Sicherheit in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
+        "gremien": [],
+        "straenge": [
+          {
+            "key": "feuerwehr",
+            "titel": "Feuerwehr, Brand- und Katastrophenschutz",
+            "grund": "Titel nennt Feuerwehr, Brandschutz, Gerätehaus, Löschfahrzeug, Katastrophenschutz o. Ä."
+          },
+          {
+            "key": "sicherheit",
+            "titel": "Öffentliche Sicherheit und Ordnung",
+            "grund": "Titel nennt öffentliche Sicherheit, Gefahrenabwehr, Ordnungsbehörde, Polizei, Videoüberwachung o. Ä."
+          }
+        ],
+        "regeln": [
+          {
+            "strang": "feuerwehr",
+            "titel": "Feuerwehr|Brandschutz|Gerätehaus|Feuerwehrhaus|Löschfahrzeug|Löschwasser|Katastrophenschutz|Sirene|Bedarfs- und Entwicklungsplan"
+          },
+          {
+            "strang": "sicherheit",
+            "titel": "öffentliche Sicherheit|Sicherheit und Ordnung|Gefahrenabwehr|Ordnungsbehörde|Ordnungspolizei|Polizei|Videoüberwachung|Waffenverbot"
+          }
+        ],
+        "sonst": null
+      }
+    ]
   }
 }

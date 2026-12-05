@@ -284,6 +284,11 @@ test("Seiten je Ortsteil und je Gremium: Vorgänge als kompakte Zeilen, Navigati
     // Navigation: auf breiten Bildschirmen links neben dem Text, schmal oben klebend
     const lage = await page.locator(".seiten-nav").evaluate((n) => getComputedStyle(n).position);
     assert.equal(lage, width >= 1260 ? "fixed" : "sticky");
+    if (width >= 1260) {  // Leiste links neben dem Text, ohne Überlappung mit Kopf und Seite
+      const [n, m, k] = await page.evaluate(() => [".seiten-nav", "main.page", ".page-head"].map((s) => document.querySelector(s).getBoundingClientRect().left));
+      const rechts = await page.locator(".seiten-nav").evaluate((x) => x.getBoundingClientRect().right);
+      assert.ok(n >= 0 && rechts < Math.min(m, k), JSON.stringify({ n, rechts, m, k }));
+    }
     await page.locator('.vl-mehr > summary').first().click();
     assert.match(await page.locator(".vl-mehr").first().textContent(), /Beratungsfolge laut Einladungen/);
     assert.deepEqual(await axe(page), [], `ortsteil bei ${width} px`);
@@ -292,6 +297,28 @@ test("Seiten je Ortsteil und je Gremium: Vorgänge als kompakte Zeilen, Navigati
     // Filter nur, wenn es Tagesordnungspunkte zu filtern gibt
     assert.equal(await page.locator(".sn-filter").isVisible(), (await page.locator(".tops > li").count()) > 0);
     assert.deepEqual(await axe(page), [], `gremium bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
+test("Themenseiten (im Test freigeschaltet): Übersicht, Stränge mit Grund, Navigation mit Filter, Beratungen je Monat, ohne Verstöße und ohne seitliches Scrollen bei 1440 und 390 px", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, bypassCSP: true });  // axe als Skript
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(String(e)));
+    await page.goto(SITE + "thema/", { waitUntil: "load" });
+    assert.equal(await page.locator("main li a").count(), 5);
+    assert.deepEqual(await axe(page), [], `thema/ bei ${width} px`);
+    await page.goto(SITE + "thema/haushalt-finanzen/", { waitUntil: "load" });
+    assert.equal(await page.locator("h1").textContent(), "Haushalt und Finanzen");
+    assert.ok(await page.locator("li.vl").count() > 0);
+    assert.match(await page.locator(".vl-monat .klein").first().textContent(), /^Grund: /);
+    assert.equal(await page.locator(".sn-filter").isVisible(), true);
+    assert.equal(await page.locator(".thema-monate svg rect").count() > 0, true);
+    assert.doesNotMatch(await page.locator("main").textContent(), /entschieden/i);
+    assert.deepEqual(await axe(page), [], `thema/haushalt-finanzen bei ${width} px`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     assert.deepEqual(page.errors, []);
     await page.close();
