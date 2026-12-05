@@ -85,7 +85,80 @@ def _vorgaenge(daten, name, heute):
     return sorted(treffer, key=lambda t: t[0], reverse=True)
 
 
+# --- Vorgänge als kompakte Zeilen und klebende Navigation „Auf dieser Seite“ (Übernahme aus dem Ratsatlas,
+# Entscheidungen des Auftraggebers 05.12.2026; site/seitennav.js, site/ortsteil.css) --------------------------------
+
+def stand(v, heute):
+    """(Klasse, Text) des Stand-Chips. Die Stadt veröffentlicht keine Beschlüsse; „Ergebnis bekanntgemacht“ nur, wenn
+    eine bekanntgemachte Satzung, ein Haushalt oder ein Plan zum Vorgang gehört (`ergebnisse`), „angekündigt“, wenn eine
+    Beratung noch bevorsteht, sonst „beraten, Ergebnis nicht veröffentlicht“."""
+    if v.get("ergebnisse"):
+        return "st-erg", "Ergebnis bekanntgemacht"
+    if any((s.get("date") or "") >= heute.isoformat() for s in v.get("process") or ()):
+        return "st-ank", "angekündigt"
+    return "st-ber", "beraten, Ergebnis nicht veröffentlicht"
+
+
+def _grund(v, name):
+    """Grund der Zuordnung zum Ortsteil `name`: Ebene, Name und Sicherheit der Ortsbezüge in diesem Ortsteil."""
+    from .vorgangsseiten import EBENE, ORT
+    teile = []
+    for l in v.get("locations") or ():
+        if l.get("ortsteil") != name:
+            continue
+        text = f'{EBENE.get(l.get("level"), "Ort")}: {e(l.get("name") or name)}'
+        if ORT.get(l.get("confidence")):
+            text += f' ({ORT[l["confidence"]]})'
+        if text not in teile:
+            teile.append(text)
+    return "; ".join(teile)
+
+
+def zeile(v, d, letzter, vor, karte, heute, ortsteil=None):
+    """Ein Vorgang als kompakte Zeile: Kopf mit Datum, Gremium, Nummer und Stand, darunter der Titel (Link auf die Seite
+    je Vorgang), dann „Karte“, „Einladung“ und „Mehr“ (Beratungsfolge wörtlich aus den Einladungen, Grund der
+    Zuordnung)."""
+    ref = v.get("reference") or ""
+    klasse, text = stand(v, heute)
+    nr = v.get("vorlage") or ref
+    link = _vorgang(ref, vor) if ref else karte
+    folge = "".join(
+        f'<li>{e(datum(s["date"])) if s.get("date") else "ohne Datum"} · {e(s.get("gremium", ""))}, TOP {e(str(s.get("top", "")))}'
+        + (" · nichtöffentlich" if s.get("oeffentlich") is False else "") + "</li>"
+        for s in sorted(v.get("process") or (), key=lambda s: (s.get("date") or "", s.get("time") or "")))
+    grund = _grund(v, ortsteil) if ortsteil else ""
+    mehr = (f'<p>Beratungsfolge laut Einladungen:</p><ol>{folge}</ol>' if folge else "") + \
+           (f"<p>Ortsbezug: {grund}</p>" if grund else "")
+    links = (f'<a href="{e(karte)}#{quote(ref)}">Karte</a>' if ref else "") + \
+            (f'<a href="{e(letzter["pdf"])}" rel="noopener">Einladung (PDF)</a>' if letzter.get("pdf") else "")
+    return (f'<li class="vl"><p class="vl-kopf"><span>{e(datum(d)) if d else "ohne Datum"}</span>'
+            f'<span>{e(letzter.get("gremium", ""))}</span>' + (f'<span class="vl-ref">{e(nr)}</span>' if nr else "")
+            + f'<span class="vl-stand {klasse}">{text}</span></p>'
+            f'<p class="vl-titel"><a href="{e(link)}">{e(v["name"])}</a></p>'
+            f'<div class="vl-links">{links}' + (f'<details class="vl-mehr"><summary>Mehr</summary>{mehr}</details>' if mehr else "")
+            + "</div></li>")
+
+
+def nav(abschnitte, gruppen, trenner, filter_text):
+    """Navigation „Auf dieser Seite“: Filterfeld (nur mit Skript sichtbar), Abschnitte der Seite und, nach dem Trenner,
+    die Gruppen (Monate) mit Zahl. `abschnitte`: [(Anker, Text)], `gruppen`: [(Anker, Text, Zahl)]."""
+    weitere = "".join(f'<li class="sn-weitere"><a href="#{k}">{e(t)}</a></li>' for k, t in abschnitte)
+    teile = "".join(f'<li><a href="#{k}">{e(t)} <span>{n}</span></a></li>' for k, t, n in gruppen)
+    trenn = f'<li class="sn-trenner" aria-hidden="true">{e(trenner)}</li>' if gruppen else ""
+    return (f'    <nav class="seiten-nav" aria-labelledby="sn-h"><h2 id="sn-h">Auf dieser Seite</h2>\n'
+            f'      <p class="sn-filter" hidden><label for="sn-suche">{e(filter_text)}</label><input id="sn-suche" type="search" '
+            f'placeholder="Suchwort" autocomplete="off"><span class="sn-treffer" aria-live="polite"></span></p>\n'
+            f'      <ul class="sn-liste">{weitere}{trenn}{teile}</ul></nav>')
+
+
+def monatsname(monat):
+    return f"{MONATE[int(monat[5:7]) - 1]} {monat[:4]}" if len(monat) == 7 else "ohne Datum"
+
+
 def _seite(titel, beschreibung, vor, inhalt):
+    # Filter und Hervorhebung der Navigation „Auf dieser Seite“ nur auf Seiten mit Navigation (CSP: Skript der eigenen
+    # Domain, kein Inline-Skript)
+    skript = f'\n  <script src="{vor}seitennav.js" defer></script>' if 'class="seiten-nav"' in inhalt else ""
     return f"""<!doctype html>
 <html lang="de">
 <head>
@@ -106,7 +179,7 @@ def _seite(titel, beschreibung, vor, inhalt):
   </header>
   <main class="page" id="inhalt">
 {inhalt}
-  </main>
+  </main>{skript}
   <footer class="page-foot"><a href="{vor}ortsteile/">Ortsteile</a> · <a href="{vor}sitzungen/">Sitzungen</a> · <a href="{vor}gremien/">Gremien</a> · <a href="{vor}einfache-sprache.html">Einfache Sprache</a> · <a href="{vor}barrierefreiheit.html">Barrierefreiheit</a> · <a href="{vor}impressum.html">Impressum</a> · <a href="{vor}datenschutz.html">Datenschutz</a></footer>
 </body>
 </html>
@@ -122,7 +195,7 @@ def _ortsteil(o, daten, je_sitzung, auswahl, struktur, quelle, heute, mit_abo):
              f'<a href="{karte}">Karte von {e(name)}</a>.</p>']
     # Nächste Sitzungen (eigenes Gremium mit ganzer Tagesordnung, Stadtgremien nur mit Punkten zu diesem Ortsteil)
     kommend = [(s, f) for s, f in auswahl if s["date"] >= heute.isoformat()][:SITZUNGEN_MAX]
-    teile.append("    <h2>Nächste Sitzungen</h2>")
+    teile.append('    <h2 id="sitzungen">Nächste Sitzungen</h2>')
     if kommend:
         # je Sitzung ein Akkordeon (details/summary, ohne JavaScript): Kopfzeile mit Datum, Gremium und Zahl der Punkte,
         # aufgeklappt Ort, Einladung und die Tagesordnungspunkte; die nächste Sitzung ist geöffnet
@@ -142,39 +215,34 @@ def _ortsteil(o, daten, je_sitzung, auswahl, struktur, quelle, heute, mit_abo):
     if mit_abo:
         teile.append(f'    <p class="klein">Termine abonnieren: <a href="{vor}data/export/abo/{quote(slug)}.ics">Kalender (.ics)</a> · '
                      f'<a href="{vor}data/export/abo/{quote(slug)}.atom">Feed (Atom)</a></p>')
-    # Vorgänge der letzten zwölf Monate
+    # Vorgänge der letzten zwölf Monate als kompakte Zeilen, nach Monat (Überschrift mit Anker für die Navigation)
     vorgaenge = _vorgaenge(daten, name, heute)
-    teile.append(f"    <h2>Vorgänge der letzten zwölf Monate ({len(vorgaenge)})</h2>")
+    teile.append(f'    <h2 id="vorgaenge">Vorgänge der letzten zwölf Monate ({len(vorgaenge)})</h2>')
+    monate = {}
+    for d, v, s in vorgaenge:
+        monate.setdefault(d[:7] or "ohne", []).append((d, v, s))
     if vorgaenge:
-        # nach Monaten gruppiert (Akkordeon), der jüngste Monat geöffnet
-        monate = {}
-        for d, v, s in vorgaenge:
-            monate.setdefault(d[:7], []).append((d, v, s))
-        for i, (monat, eintraege) in enumerate(monate.items()):
-            zeilen = []
-            for d, v, s in eintraege:
-                ref = v.get("reference") or ""
-                link = _vorgang(ref, vor) if ref else karte
-                nr = f'<span class="nr">{e(v["vorlage"])}</span> ' if v.get("vorlage") else ""
-                ergebnis = f" · {e(s['result'])}" if s.get("result") else ""
-                pdf = f' · <a href="{e(s["pdf"])}" rel="noopener">Fundstelle (PDF)</a>' if s.get("pdf") else ""
-                zeilen.append(f'<li><a href="{e(link)}">{e(v["name"])}</a><br>'
-                              f'<span class="klein">{nr}{e(s.get("gremium", ""))}, {e(datum(d)) if d else ""}{ergebnis}{pdf}</span></li>')
-            titel = f"{MONATE[int(monat[5:7]) - 1]} {monat[:4]}" if len(monat) == 7 else "ohne Datum"
-            teile.append(f'    <details class="monat"{" open" if i == 0 else ""}><summary><strong>{e(titel)}</strong>'
-                         f'<span class="anzahl">{len(eintraege)}</span></summary><ul class="vorgaenge">{"".join(zeilen)}</ul></details>')
+        teile.append('    <p class="klein">Stand je Vorgang: „Ergebnis bekanntgemacht“ nur bei einer bekanntgemachten Satzung, '
+                     'einem Haushalt oder Plan; die Stadt veröffentlicht keine Beschlüsse.</p>')
+        for monat, eintraege in monate.items():
+            zeilen = "".join(zeile(v, d, s, vor, karte, heute, name) for d, v, s in eintraege)
+            teile.append(f'    <section class="vl-monat" aria-labelledby="m{monat}"><h3 id="m{monat}">{e(monatsname(monat))} '
+                         f'<span class="anzahl">{len(eintraege)}</span></h3><ol class="vliste">{zeilen}</ol></section>')
     else:
         teile.append("    <p>In den letzten zwölf Monaten gab es keine Vorgänge mit Bezug zu diesem Ortsteil.</p>")
     teile.append(f'    <p><a class="mehr-link" href="{karte}">Alle Vorgänge zu {e(name)} auf der Karte</a></p>')
     # Strukturdaten
     werte = struktur.get(slug)
     if werte:
-        teile.append("    <h2>Zahlen zum Ortsteil</h2>")
+        teile.append('    <h2 id="zahlen">Zahlen zum Ortsteil</h2>')
         teile.append('    <dl class="zahlen">' + "".join(f"<dt>{e(k)}</dt><dd>{e(w)}</dd>" for k, w in werte) + "</dl>")
         teile.append(f'    <p class="klein">Stichtag 15. Mai 2022. {e(quelle.rstrip('.'))}. Werte aus dem 100-Meter-Gitter, dem Ortsbezirk zugeordnet; '
                      f'kleine Zahlen sind geheim gehalten. Mehr dazu unter „Strukturdaten“ auf der <a href="{karte}">Karte</a>.</p>')
     teile.append(f'    <p>Gebäude, Mieten und Bodenrichtwerte in {e(name)}: '
                  f'<a href="{vor}wohnen.html?gebiet=ortsteil:{quote(slug)}">Wohnen und Eigentum</a></p>')
+    abschnitte = [("sitzungen", "Nächste Sitzungen"), ("vorgaenge", "Vorgänge")] + ([("zahlen", "Zahlen zum Ortsteil")] if werte else [])
+    teile.insert(2, nav(abschnitte, [(f"m{m}", monatsname(m), len(x)) for m, x in monate.items()], "Vorgänge nach Monat",
+                        "Vorgänge filtern"))
     beschreibung = (f"{name}: nächste Sitzungen, Vorgänge der letzten zwölf Monate und Zahlen zum Ortsteil – "
                     f"Stadtverordnete, Ausschüsse und Ortsbeirat, mit Quellenangabe.")
     return _seite(f"{name}: Sitzungen, Vorgänge und Zahlen", beschreibung, vor, "\n".join(teile))
@@ -304,12 +372,24 @@ def gremien_erzeugen(out, mit_daten=True):
                  f'Monate mit Tagesordnung und Einladung. Ein Klick auf einen Punkt öffnet die Seite des Vorgangs.</p>']
         if g.get("hinweis"):
             teile.append(f'    <p class="klein">{e(g["hinweis"])}</p>')
-        teile.append(f"    <h2>Nächste Sitzungen ({len(kommend)})</h2>")
+        teile.append(f'    <h2 id="sitzungen">Nächste Sitzungen ({len(kommend)})</h2>')
         teile += [_sitzung(s, _punkte(s, je_sitzung.get(s["id"], [])), vor, i == 0) for i, s in enumerate(kommend)] or \
                  ["    <p>Zurzeit ist keine Sitzung angekündigt.</p>"]
-        teile.append(f"    <h2>Sitzungen der letzten zwölf Monate ({len(vergangen)})</h2>")
-        teile += [_sitzung(s, _punkte(s, je_sitzung.get(s["id"], [])), vor, False) for s in vergangen] or \
-                 ["    <p>Keine Sitzung in den letzten zwölf Monaten im Datenbestand.</p>"]
+        teile.append(f'    <h2 id="vergangen">Sitzungen der letzten zwölf Monate ({len(vergangen)})</h2>')
+        # nach Monat (Überschrift mit Anker für die Navigation „Auf dieser Seite“; Übernahme aus dem Ratsatlas, 05.12.2026)
+        monate = {}
+        for x in vergangen:
+            monate.setdefault(x["date"][:7], []).append(x)
+        for monat, sitz_m in monate.items():
+            teile.append(f'    <section class="vl-monat" aria-labelledby="m{monat}"><h3 id="m{monat}">{e(monatsname(monat))} '
+                         f'<span class="anzahl">{len(sitz_m)}</span></h3>')
+            teile += [_sitzung(x, _punkte(x, je_sitzung.get(x["id"], [])), vor, False) for x in sitz_m]
+            teile.append("    </section>")
+        if not vergangen:
+            teile.append("    <p>Keine Sitzung in den letzten zwölf Monaten im Datenbestand.</p>")
+        teile.insert(2, nav([("sitzungen", "Nächste Sitzungen"), ("vergangen", "Sitzungen der letzten zwölf Monate")],
+                            [(f"m{m}", monatsname(m), len(x)) for m, x in monate.items()], "Sitzungen nach Monat",
+                            "Tagesordnungen filtern"))
         if mit_abo:
             a = quote(abo.gremium_slug(g["id"]))
             teile.append(f'    <p class="klein">Termine abonnieren: <a href="{vor}data/export/abo/{a}.ics">Kalender (.ics)</a> · '

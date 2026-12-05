@@ -55,3 +55,61 @@
 .akts-mehr > ul, .akts-mehr > p { margin: 8px 14px 12px; font-size: 15px; line-height: 1.5; }
 .akts-mehr > ul { padding-left: 20px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* Vorgänge als kompakte Zeilen und Navigation „Auf dieser Seite“ auf den Seiten je Ortsteil und je Gremium (Übernahme
+   aus dem Ratsatlas, Entscheidungen des Auftraggebers 05.12.2026; pipeline/ortsteilseiten.py, site/seitennav.js) */
+.vl-monat[hidden], .sitzung[hidden], .page .vl[hidden], .tops > li[hidden] { display: none; }
+.page .vl-monat h3 { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 2px; font-size: 17px; }
+.page .vl-monat h3 .anzahl { margin-left: 0; }
+.page .vliste { list-style: none; margin: 4px 0 0; padding: 0; }
+.page .vl { padding: 18px 0 20px; border-top: 1px solid var(--line); }
+.page .vl p { margin: 0; }
+.vl-kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.vl-ref { font-family: "Space Mono", monospace; }
+.vl-stand { margin-left: auto; font-size: 12px; font-weight: 700; padding: 3px 11px; border-radius: 10px; background: #ececef; color: #3f3f4a; }
+.vl-stand.st-erg { background: #dcfce7; color: #14532d; }
+.vl-stand.st-ank { background: #fef3c7; color: #713f12; }
+.page .vl-titel { font-size: 17px; font-weight: 600; line-height: 1.5; margin: 8px 0 10px; max-width: 62ch; overflow-wrap: anywhere; }
+.page .vl-titel a { color: var(--text); text-decoration: none; }
+.page .vl-titel a:hover, .page .vl-titel a:focus-visible { color: var(--accent-ink); text-decoration: underline; }
+.vl-links { font-size: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.vl-mehr > summary { cursor: pointer; color: var(--accent-ink); font-weight: 700; }
+.vl-mehr[open] { flex-basis: 100%; margin-top: 4px; padding: 12px 14px; border-radius: 10px; background: var(--accent-tint); line-height: 1.55; }
+.vl-mehr[open] > summary { margin-bottom: 6px; }
+.vl-mehr ol { margin: 4px 0 6px; padding-left: 20px; }
+.page .vl-mehr p + p, .page .vl-mehr ol + p { margin-top: 4px; }
+.sn-liste { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sn-liste a { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 11px; border-radius: 999px; background: var(--accent-tint); text-decoration: none; font-size: 14px; line-height: 1.4; }
+.sn-liste a span { color: var(--muted); font-size: 12px; }
+.sn-liste a.akt { background: var(--accent-ink); color: #fff; }
+.sn-liste a.akt span { color: #fde8e6; }
+.sn-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0 4px; }
+.sn-filter[hidden] { display: none; }
+.sn-filter label { font-size: 14px; font-weight: 700; }
+.sn-filter input { flex: 1 1 180px; min-width: 0; font: inherit; font-size: 15px; padding: 7px 10px; border: 1px solid #c9bfbc; border-radius: 10px; }
+.sn-trenner { display: none; }
+.sn-treffer { font-size: 13px; color: var(--muted); }
+@media (max-width: 1259px) {
+  .seiten-nav { position: sticky; top: 0; z-index: 5; margin: 8px -12px 12px; padding: 4px 12px 8px; background: #fff; border-bottom: 1px solid var(--line); }
+  .sn-liste > li:not(.sn-weitere) { order: -1; }   /* auf schmalen Bildschirmen zuerst die Monate */
+  .seiten-nav .sn-liste { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 4px; }
+  .sn-liste a { white-space: nowrap; }
+  .page .seiten-nav h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; padding: 0; border: 0; }
+  .sn-weitere a { background: transparent; border: 1px solid var(--line); }
+  .page h2[id], .page h3[id] { scroll-margin-top: 120px; }
+}
+@media (max-width: 700px) {
+  .page .vl-titel { font-size: 16px; }
+  .vl-stand { margin-left: 0; }
+}
+@media (min-width: 1260px) {
+  .seiten-nav { position: fixed; top: 24px; left: max(16px, calc(50% - 36ch - 264px)); width: 240px; max-height: calc(100vh - 48px); overflow-y: auto; margin: 0; padding: 16px 18px; border-radius: 16px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 8px 32px rgba(26, 26, 26, 0.08); font-size: 14px; line-height: 1.5; }
+  .page .seiten-nav h2 { margin: 0 0 6px; padding: 0; border: 0; font-size: 18px; }
+  .sn-liste { flex-direction: column; gap: 2px; }
+  .sn-liste a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; border-radius: 8px; background: transparent; padding: 6px 10px; }
+  .sn-liste a.akt { background: var(--accent-tint); color: var(--accent-ink); font-weight: 700; }
+  .sn-liste a.akt span { color: var(--accent-ink); }
+  .sn-trenner { display: block; margin-top: 8px; padding: 8px 10px 2px; border-top: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+/* lange Wörter in Überschriften („Stadtverordnetenversammlung“) umbrechen statt seitlich zu scrollen (390 px) */
+.page h1, .page h2, .page h3 { overflow-wrap: break-word; hyphens: auto; }
