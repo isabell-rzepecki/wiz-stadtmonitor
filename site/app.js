@@ -136,11 +136,59 @@
     const target = document.getElementById(id).querySelector("h2[tabindex], .tl-stage, summary");
     if (target) target.focus();
   }
+  // Block „Aktuell in <Stadt>“ (Übernahme aus dem Ratsatlas, Entscheidungen des Auftraggebers 17. und 30.11.2026, für
+  // den Stadtmonitor 05.12.2026): zwei Karten, je drei nächste Sitzungen (Datumskachel, Einladung als Symbol) und drei
+  // Vorgänge, die zuletzt zum ersten Mal auf einer Einladung standen (Tag der Veröffentlichung, `veroeffentlicht`;
+  // Gremium und Ortsteil als Chips), aus den geladenen Daten nach dem Tag in Berlin; darunter je ein Knopf zur Unterseite
+  // (pipeline/aktuellseiten.py). Ganze Stadt, auch wenn ein Ortsteil gewählt ist; auf dem Telefon eingeklappt.
+  const AKT_ZAHL = 3;
+  function aktuellListen() {
+    const h = heute();
+    const sitzungen = (data.sitzungen || []).filter((m) => m.date >= h)
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "99").localeCompare(b.time || "99")).slice(0, AKT_ZAHL);
+    const byId = new Map((data.sitzungen || []).map((m) => [m.id, m]));
+    const neu = [];
+    for (const v of all) {
+      if (v.verfahrenspunkt || !v.reference) continue;
+      let erst = null;
+      for (const st of v.process) {
+        const m = byId.get(st.sitzung);
+        if (m && m.veroeffentlicht && (!erst || m.veroeffentlicht < erst.veroeffentlicht || (m.veroeffentlicht === erst.veroeffentlicht && m.date < erst.date))) erst = m;
+      }
+      if (erst && erst.veroeffentlicht <= h) neu.push({ v, erst });
+    }
+    neu.sort((a, b) => b.erst.veroeffentlicht.localeCompare(a.erst.veroeffentlicht) || b.erst.date.localeCompare(a.erst.date) || b.v.reference.localeCompare(a.v.reference));
+    return { sitzungen, neu: neu.slice(0, AKT_ZAHL) };
+  }
+  function aktuellHtml() {
+    if (!data || !all.length) return "";
+    const l = aktuellListen(), h = heute();
+    if (!l.sitzungen.length && !l.neu.length) return "";
+    const wochentag = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("de-DE", { weekday: "short", timeZone: "Europe/Berlin" }).replace(".", "");
+    const s = l.sitzungen.map((m) => {
+      const pdf = safeUrl(m.pdf);
+      return `<li class="akt-sitzung"><span class="akt-cal" aria-hidden="true"><b>${+m.date.slice(8)}</b>${wochentag(m.date)}</span>
+        <span class="akt-body"><span class="akt-title">${esc(m.gremium)}</span><span class="akt-meta">${m.date === h ? "heute" : fmtDay(m.date)}${m.time ? `, ${esc(m.time)} Uhr` : ""}</span></span>
+        ${pdf ? `<a class="akt-to" href="${pdf}" target="_blank" rel="noopener" title="Einladung (PDF)"><svg class="icon" aria-hidden="true"><use href="#i-external"/></svg><span class="visually-hidden">Einladung ${esc(m.gremium)}, ${fmtDay(m.date)} (PDF, neuer Tab)</span></a>` : ""}</li>`;
+    }).join("");
+    const ort = (v) => { const o = [...new Set(v.locations.map((x) => x.ortsteil).filter(Boolean))]; return o.length === 1 ? o[0] : o.length ? `${o.length} Ortsteile` : "stadtweit"; };
+    const v = l.neu.map(({ v: p, erst }) => `<li><button type="button" class="akt-open" data-open-ref="${esc(p.reference)}"><span class="akt-title akt-clamp">${esc(p.name)}</span>
+        <span class="akt-chips"><span class="akt-chip">${esc(erst.gremium)}</span><span class="akt-chip akt-chip-ort">${esc(ort(p))}</span><span class="akt-date">Einladung vom ${fmtDay(erst.veroeffentlicht)}</span></span></button></li>`).join("");
+    const kopf = (id, icon, titel, zusatz = "") => `<h3 class="akt-h" id="${id}"><span class="akt-icon"><svg class="icon" aria-hidden="true"><use href="#${icon}"/></svg></span>${titel}${zusatz ? ` <span class="akt-zusatz">· ${zusatz}</span>` : ""}</h3>`;
+    return `<details class="aktuell" id="aktuell"${MOBILE.matches ? "" : " open"}><summary>Aktuell in ${esc(cfg.stadt.name)}</summary>
+      ${s ? `<section class="akt-card akt-card-sitzungen" aria-labelledby="akt-sitzungen-h">${kopf("akt-sitzungen-h", "i-calendar", "Nächste Sitzungen")}<ul class="akt-list">${s}</ul>
+        <a class="btn btn-soft akt-cta" href="naechste-sitzungen/">Alle Sitzungen der nächsten 8&nbsp;Wochen&nbsp;→</a></section>` : ""}
+      ${v ? `<section class="akt-card akt-card-neu" aria-labelledby="akt-neu-h">${kopf("akt-neu-h", "i-doc", "Neu auf der Tagesordnung", "ganze Stadt")}<ul class="akt-list">${v}</ul>
+        <a class="btn btn-soft akt-cta" href="neu-auf-der-tagesordnung/">Alle neuen Vorgänge der letzten 30&nbsp;Tage&nbsp;→</a></section>` : ""}</details>`;
+  }
+  // Startfenster „Los geht's“; Reihenfolge (Übernahme aus dem Ratsatlas, 30.11.2026): zuerst „Aktuell“, danach Leitsatz, Tour und
+  // Einfache Sprache, dann „So geht's“ und die Grenzen
   function intro() {
     const n = all.length;
-    return `<div class="intro">
+    return `${aktuellHtml()}<div class="intro">
       <p class="intro-lead">${esc(cfg.texte.lead)}</p>
       <button type="button" class="btn btn-cta tour-cta" data-tour><span class="tour-cta-dot" aria-hidden="true"></span>Tour durch alle Funktionen</button>
+      <p><a href="einfache-sprache.html">Der Stadtmonitor in Einfacher Sprache</a></p>
       <p><strong>So geht's:</strong> Oben ein Gebiet wählen, dann auf der Karte oder in der Liste einen Vorgang anklicken. Hier erscheint die Prozesslinie: in welchen Sitzungen er auf der Tagesordnung stand, mit Fundstelle.</p>
       <p class="intro-actions">
         <button type="button" class="btn btn-soft" data-show="panel-list"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg>Liste öffnen</button>

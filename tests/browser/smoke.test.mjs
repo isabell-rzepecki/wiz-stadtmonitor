@@ -213,6 +213,57 @@ test("Verfahrenspunkte sind standardmäßig ausgeblendet", async () => {
   await page.close();
 });
 
+test("Aktuell im Startfenster: zuerst „Aktuell“, nächste Sitzungen und neu auf der Tagesordnung, Knöpfe zu den Unterseiten, auf dem Telefon eingeklappt, ohne Verstöße", async () => {
+  const page = await open(SITE);
+  // Reihenfolge (Übernahme aus dem Ratsatlas, 30.11.2026): „Aktuell“ vor Leitsatz und Tour
+  assert.deepEqual(await page.locator("#detail > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.className)), ["aktuell", "intro"]);
+  assert.equal(await page.locator("#aktuell").evaluate((d) => d.open), true);
+  assert.match(await page.locator("#aktuell > summary").textContent(), /Aktuell in Witzenhausen/);
+  const tage = await page.locator("#aktuell .akt-sitzung .akt-cal b").allTextContents();
+  assert.deepEqual(tage, ["4", "10"], "Sitzungen am 04.11. und 10.11.2026");
+  assert.match(await page.locator("#aktuell .akt-card-neu").textContent(), /Einladung vom/);
+  assert.deepEqual(await page.locator("#aktuell a.akt-cta").evaluateAll((as) => as.map((a) => a.getAttribute("href"))),
+    ["naechste-sitzungen/", "neu-auf-der-tagesordnung/"]);
+  assert.equal(await page.locator('.intro a[href="einfache-sprache.html"]').count(), 1);
+  assert.deepEqual(await axe(page), []);
+  // Klick auf einen neuen Vorgang öffnet ihn
+  await page.locator("#aktuell .akt-open").first().click();
+  await page.waitForFunction(() => document.querySelector("#detail-heading").textContent !== "Los geht's");
+  assert.equal(await page.locator("#aktuell").count(), 0);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  const tel = await open(SITE, "", { width: 390, height: 844 });
+  assert.equal(await tel.locator("#aktuell").evaluate((d) => d.open), false, "auf dem Telefon eingeklappt");
+  assert.deepEqual(tel.errors, []);
+  await tel.close();
+});
+
+test("Unterseiten „Nächste Sitzungen“ und „Neu auf der Tagesordnung“: Karten je Woche und Tag, Link zum Vorgang, keine Frist, ohne Verstöße und ohne seitliches Scrollen bei 1440 und 390 px", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, bypassCSP: true });  // axe als Skript
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(String(e)));
+    await page.goto(SITE + "naechste-sitzungen/", { waitUntil: "load" });
+    assert.equal(await page.locator("h1").textContent(), "Nächste Sitzungen");
+    assert.equal(await page.locator(".akts-card-sitzungen").count(), 2, "zwei Wochen");
+    assert.match(await page.locator(".akts-card-sitzungen").first().textContent(), /Woche vom 02\.11\. bis 08\.11\.2026/);
+    assert.equal(await page.locator(".akts-sitzung").count(), 2);
+    assert.equal(await page.locator('a.akts-to[href$="166-2026-Einladung-HFR-04-11-2026.pdf"]').count(), 1);
+    assert.doesNotMatch(await page.locator("main").textContent(), /Frist für Anträge:/);
+    assert.deepEqual(await axe(page), [], `naechste-sitzungen bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await page.goto(SITE + "neu-auf-der-tagesordnung/", { waitUntil: "load" });
+    assert.equal(await page.locator("h1").textContent(), "Neu auf der Tagesordnung");
+    assert.equal(await page.locator(".akts-card-neu").count(), 1);
+    assert.equal(await page.locator('a.akts-titel[href="../vorgang/stv-066-2026/"]').count(), 1);
+    assert.match(await page.locator(".akts-chips").first().textContent(), /Gertenbach/);
+    assert.deepEqual(await axe(page), [], `neu-auf-der-tagesordnung bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
 test("Termine: kommende Sitzungen mit Tagesordnung", async () => {
   const page = await open(SITE);
   await page.locator('[data-mega="mega-politik"]').click();
