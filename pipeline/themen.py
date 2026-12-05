@@ -1,0 +1,285 @@
+"""Themenseiten (thema/<key>/ und die Übersicht thema/; Übernahme aus dem Ratsatlas, Entscheidungen des Auftraggebers
+vom 05.12.2026): je Thema die Vorgänge aus den Einladungen in wenigen Strängen, mit Grund der Zuordnung, Stand-Chip,
+nächsten Sitzungen, Beratungen je Monat und Kalender.
+
+Zuordnung (config/stadt.json → themen.liste): feste Regeln aus Gremium und Wörtern im Titel; die erste passende Regel
+eines Themas gilt, ohne Treffer der Strang `sonst`, wenn der Vorgang in einem Gremium des Themas beraten wurde. Ein
+Vorgang steht je Thema in höchstens einem Strang, in mehreren Themen darf er stehen. Die Einladungen nennen kein
+federführendes Amt; die Zuordnung ist deshalb ungenauer als in den Ratsatlassen und je Vorgang mit Grund angegeben.
+
+Seiten und Kalender entstehen nur für Themen in themen.freigegeben, nach Prüfung einer Stichprobe von Hand
+(tools/themen_pruefbogen.py). Grundlage ist data/export/vorgaenge.json, dieselben Daten wie die Karte; Titel sind
+bereits durch den Namensfilter gelaufen. Verfahrenspunkte zählen nicht.
+"""
+import hashlib
+import re
+from collections import Counter, defaultdict
+from datetime import date
+
+from . import abo, config
+from .ortsteilseiten import (MONATE, _daten, _seite, _sitzung, _punkte, _stand, datum, e, monatsname, nav, zeile)
+
+PFAD = "thema/"
+
+
+def _cfg():
+    return config.STADT.get("themen") or {"liste": [], "freigegeben": []}
+
+
+def themen():
+    return list(_cfg().get("liste") or ())
+
+
+def freigegeben():
+    frei = set(_cfg().get("freigegeben") or ())
+    return [t for t in themen() if t["key"] in frei]
+
+
+def _wahlperiode_beginn():
+    perioden = [p for p in config.STADT.get("wahlperioden") or () if p.get("start")]
+    return max((p["start"] for p in perioden), default=None)
+
+
+def _gremien_je_sitzung(daten):
+    return {s["id"]: s.get("gremium_id") or "" for s in daten.get("sitzungen") or ()}
+
+
+def _titel(v):
+    """Titel des Vorgangs und die Titel seiner Tagesordnungspunkte (eine Zeile je Titel)."""
+    return "\n".join([v.get("name") or ""] + [s.get("titel") or "" for s in v.get("process") or ()])
+
+
+def passt(regel, v, gremien_v):
+    """Trifft eine Regel auf einen Vorgang zu? `gremien_v`: Kennungen der Gremien, in denen er beraten wurde."""
+    if regel.get("plaene") and not v.get("plans"):
+        return False
+    if regel.get("titel") and not re.search(regel["titel"], _titel(v), re.I):
+        return False
+    if regel.get("gremien") and not set(regel["gremien"]) & gremien_v:
+        return False
+    return bool(regel.get("plaene") or regel.get("titel") or regel.get("gremien"))
+
+
+def _vorgaenge(daten):
+    seit = _cfg().get("seit") or ""
+    out = []
+    for v in daten.get("vorgaenge") or ():
+        if v.get("verfahrenspunkt") or not v.get("process"):
+            continue
+        letzte = max((s.get("date") or "" for s in v["process"]), default="")
+        if letzte >= seit:
+            out.append(v)
+    return out
+
+
+def zuordnen(thema, daten):
+    """{Strang: [Vorgang, …]} eines Themas, je Strang neueste zuerst (Datum der letzten Beratung)."""
+    gremium = _gremien_je_sitzung(daten)
+    straenge = {s["key"]: [] for s in thema["straenge"]}
+    eigene = set(thema.get("gremien") or ())
+    for v in _vorgaenge(daten):
+        gremien_v = {gremium.get(s.get("sitzung"), "") for s in v["process"]}
+        treffer = next((r["strang"] for r in thema["regeln"] if passt(r, v, gremien_v)), None)
+        if not treffer and thema.get("sonst") and eigene & gremien_v:
+            treffer = thema["sonst"]
+        if treffer:
+            straenge[treffer].append(v)
+    for liste in straenge.values():
+        liste.sort(key=lambda v: (_letzte(v)[0], v.get("reference") or ""), reverse=True)
+    return straenge
+
+
+def _letzte(v):
+    """(Datum, Station) der letzten Beratung."""
+    schritte = sorted(v.get("process") or (), key=lambda s: (s.get("date") or "", s.get("time") or ""))
+    letzter = schritte[-1] if schritte else {}
+    return letzter.get("date") or v.get("date") or "", letzter
+
+
+# --- Seiten ---------------------------------------------------------------------------------------------------------
+
+def _monate(straenge):
+    """Beratungen (Stationen der zugeordneten Vorgänge) je Monat, als einfaches Balkendiagramm (SVG ohne Skript)."""
+    zahl = Counter()
+    for liste in straenge.values():
+        for v in liste:
+            for s in v.get("process") or ():
+                if s.get("date"):
+                    zahl[s["date"][:7]] += 1
+    if not zahl:
+        return ""
+    erster, letzter = min(zahl), max(zahl)
+    monate, j, m = [], int(erster[:4]), int(erster[5:7])
+    while f"{j:04d}-{m:02d}" <= letzter:
+        monate.append(f"{j:04d}-{m:02d}")
+        j, m = (j + 1, 1) if m == 12 else (j, m + 1)
+    hoch, breit = max(zahl.values()), 14
+    balken = "".join(
+        f'<rect x="{i * breit + 2}" y="{100 - round(88 * zahl[mo] / hoch)}" width="{breit - 4}" '
+        f'height="{round(88 * zahl[mo] / hoch)}" rx="2"><title>{MONATE[int(mo[5:7]) - 1]} {mo[:4]}: {zahl[mo]}</title></rect>'
+        for i, mo in enumerate(monate) if zahl[mo])
+    zeilen = "".join(f"<tr><td>{MONATE[int(mo[5:7]) - 1]} {mo[:4]}</td><td>{zahl[mo]}</td></tr>" for mo in monate if zahl[mo])
+    return (f'    <figure class="thema-monate"><svg viewBox="0 0 {len(monate) * breit} 104" role="img" '
+            f'aria-label="Beratungen je Monat von {monatsname(erster)} bis {monatsname(letzter)}, höchstens {hoch}">'
+            f'{balken}</svg><figcaption>Beratungen je Monat, {monatsname(erster)} bis {monatsname(letzter)}</figcaption></figure>\n'
+            f'    <details class="sitzung akts-mehr"><summary>Beratungen je Monat als Tabelle</summary>'
+            f'<table class="thema-tabelle"><thead><tr><th scope="col">Monat</th><th scope="col">Beratungen</th></tr></thead>'
+            f'<tbody>{zeilen}</tbody></table></details>')
+
+
+def _beteiligung(straenge, heute):
+    """Laufende Beteiligungsverfahren der Bauleitplanung (Frist noch nicht abgelaufen) aus den zugeordneten Vorgängen."""
+    zeilen = []
+    for liste in straenge.values():
+        for v in liste:
+            for b in v.get("beteiligung") or ():
+                for st in b.get("stufen") or ():
+                    if st.get("bis") and st["bis"] >= heute and st.get("von"):
+                        zeilen.append(f'<li>{e(v["name"])}: {e(st.get("titel", ""))}, {e(datum(st["von"]))} bis '
+                                      f'{e(datum(st["bis"]))} · <a href="{e(b["pdf"])}" rel="noopener">Bekanntmachung Nr. '
+                                      f'{e(b.get("nr", ""))} (PDF)</a></li>')
+    return sorted(set(zeilen))
+
+
+def body(thema, straenge, daten, heute, vor="../../"):
+    stadt = config.STADT["stadt"]["name"]
+    gremien_namen = {g["id"]: g["name"] for g in config.STADT["gremien"]}
+    alle = [v for liste in straenge.values() for v in liste]
+    beginn = _wahlperiode_beginn()
+    seit_wp = sum(1 for v in alle if beginn and _letzte(v)[0] >= beginn)
+    titel_je = {s["key"]: s for s in thema["straenge"]}
+    teile = [f"    <h1>{e(thema['titel'])}</h1>",
+             f'    <p class="einleitung">{e(thema["lead"].format(stadt=stadt))}</p>',
+             f'    <p>{len(alle)} Vorgänge seit {e(datum(_cfg().get("seit") or "2024-07-01"))}'
+             + (f", davon {seit_wp} mit Beratung seit Beginn der Wahlperiode am {e(datum(beginn))}" if beginn else "")
+             + ".</p>"]
+    # nächste Sitzungen: Gremien des Themas und Sitzungen mit einem zugeordneten Vorgang auf der Tagesordnung
+    refs = {v.get("reference") for v in alle}
+    je_sitzung = defaultdict(list)
+    for v in daten.get("vorgaenge") or ():
+        for s in v.get("process") or ():
+            je_sitzung[s.get("sitzung")].append(v)
+    eigene = set(thema.get("gremien") or ())
+    kommend = [s for s in sorted(daten.get("sitzungen") or (), key=lambda s: (s["date"], s.get("time") or ""))
+               if s["date"] >= heute and (s.get("gremium_id") in eigene
+                                          or any(x.get("reference") in refs for x in je_sitzung.get(s["id"], ())))]
+    teile.append(f'    <h2 id="sitzungen">Nächste Sitzungen ({len(kommend)})</h2>')
+    teile += [_sitzung(s, _punkte(s, je_sitzung.get(s["id"], [])), vor, i == 0) for i, s in enumerate(kommend)] or \
+             ["    <p>Zurzeit ist keine passende Sitzung angekündigt. Die Stadt lädt etwa ein bis zwei Wochen vorher ein.</p>"]
+    teile.append(f'    <p class="klein"><a href="termine.ics">Termine zu diesem Thema abonnieren (Kalender, .ics)</a></p>')
+    teile.append('    <h2 id="verlauf">Beratungen im Verlauf</h2>')
+    teile.append(_monate(straenge) or "    <p>Keine Beratungen im Datenbestand.</p>")
+    laufend = _beteiligung(straenge, heute)
+    if laufend:
+        teile.append('    <h2 id="beteiligung">Laufende Beteiligung der Öffentlichkeit</h2>')
+        teile.append(f'    <ul class="vorgaenge">{"".join(laufend)}</ul>')
+    teile.append('    <h2 id="vorgaenge">Vorgänge nach Strang</h2>')
+    teile.append('    <p class="klein">Zuordnung abgeleitet: feste Regeln aus dem beratenden Gremium und Wörtern im Titel, der '
+                 'Grund steht je Strang dabei. Stand je Vorgang: „Ergebnis bekanntgemacht“ nur bei einer bekanntgemachten '
+                 'Satzung, einem Haushalt oder Plan; die Stadt veröffentlicht keine Beschlüsse.</p>')
+    karte = f"{vor}"
+    for key, liste in straenge.items():
+        s = titel_je[key]
+        teile.append(f'    <section class="vl-monat" aria-labelledby="s-{key}"><h3 id="s-{key}">{e(s["titel"])} '
+                     f'<span class="anzahl">{len(liste)}</span></h3><p class="klein">Grund: {e(s["grund"])}</p>')
+        if liste:
+            zeilen, getrennt = [], False
+            for v in liste:
+                d, letzter = _letzte(v)
+                if beginn and d < beginn and not getrennt and zeilen:
+                    zeilen.append(f'<li class="vl-trenner">Vor der Wahlperiode ab {e(datum(beginn))}</li>')
+                    getrennt = True
+                zeilen.append(zeile(v, d, letzter, vor, karte, date.fromisoformat(heute)))
+            teile.append(f'    <ol class="vliste">{"".join(zeilen)}</ol>')
+        else:
+            teile.append("    <p>Kein Vorgang.</p>")
+        teile.append("    </section>")
+    gremien = ", ".join(gremien_namen[g] for g in thema.get("gremien") or () if g in gremien_namen)
+    teile.append('    <details class="sitzung akts-mehr"><summary>Was diese Seite nicht zeigt</summary><ul>'
+                 "<li>Beschlüsse und Niederschriften: Die Stadt veröffentlicht sie nicht. Ein Ergebnis steht nur dort, wo "
+                 "eine Satzung, ein Haushalt oder ein Plan bekanntgemacht wurde.</li>"
+                 "<li>Beträge, Vorlagentexte und das federführende Amt: Die Einladungen nennen sie nicht.</li>"
+                 "<li>Vorgänge, deren Titel keines der Merkmale nennt und die nicht in den Gremien des Themas beraten "
+                 "wurden; nichtöffentliche Punkte ohne Titel.</li>"
+                 "<li>Sitzungen vor Juli 2024.</li></ul></details>")
+    teile.append('    <details class="sitzung akts-mehr"><summary>Quellen und Methode</summary>'
+                 f"<p>Einladungen in den amtlichen Bekanntmachungen der Stadt {e(stadt)}; Ergebnisse aus bekanntgemachten "
+                 "Satzungen und Plänen. Zuordnung zu Strängen abgeleitet (feste Regeln, Stichprobe von Hand geprüft)"
+                 + (f"; Gremien des Themas: {e(gremien)}" if gremien else "") + ". Die Seite bewertet keine "
+                 "Entscheidungen; maßgeblich sind die verlinkten Einladungen und Bekanntmachungen.</p></details>")
+    teile.append(f'    <p><a href="{vor}">Zur Karte</a> · <a href="../">Alle Themen</a></p>')
+    abschnitte = [("sitzungen", "Nächste Sitzungen"), ("verlauf", "Verlauf")] + \
+                 ([("beteiligung", "Beteiligung")] if laufend else []) + [("vorgaenge", "Vorgänge")]
+    teile.insert(3, nav(abschnitte, [(f"s-{k}", titel_je[k]["titel"], len(x)) for k, x in straenge.items()],
+                        "Vorgänge nach Strang", "Vorgänge filtern"))
+    return "\n".join(teile), len(alle)
+
+
+def _kalender(thema, straenge, daten, stand):
+    """Termine zu einem Thema (.ics): Sitzungen der Gremien des Themas und Sitzungen mit einem zugeordneten Vorgang."""
+    refs = {v.get("reference") for liste in straenge.values() for v in liste}
+    je_sitzung = defaultdict(list)
+    for v in daten.get("vorgaenge") or ():
+        for s in v.get("process") or ():
+            je_sitzung[s.get("sitzung")].append(v)
+    eigene = set(thema.get("gremien") or ())
+    eintraege = [(s, None) for s in sorted(daten.get("sitzungen") or (), key=lambda s: s["date"])
+                 if s.get("gremium_id") in eigene or any(x.get("reference") in refs for x in je_sitzung.get(s["id"], ()))]
+    return abo.ics(thema["titel"], eintraege, je_sitzung, stand)
+
+
+def erzeugen(out, mit_daten=True):
+    """Schreibt thema/<key>/ (Seite und termine.ics) für die freigegebenen Themen und die Übersicht thema/; gibt die
+    Pfade der Seiten zurück. Ohne freigegebenes Thema oder ohne Daten nichts."""
+    frei = freigegeben()
+    if not mit_daten or not frei:
+        return []
+    daten = _daten()
+    if not daten.get("meta"):
+        return []
+    heute = _stand(daten).isoformat()
+    stand = (daten.get("meta") or {}).get("generated_at") or f"{heute}T00:00:00Z"
+    pfade, karten = [], []
+    for t in frei:
+        straenge = zuordnen(t, daten)
+        inhalt, n = body(t, straenge, daten, heute)
+        ziel = out / PFAD / t["key"] / "index.html"
+        ziel.parent.mkdir(parents=True, exist_ok=True)
+        ziel.write_text(_seite(t["titel"], f"{t['titel']} in {config.STADT['stadt']['name']}: {n} Vorgänge aus den "
+                               "Einladungen der Gremien, nach Strang geordnet, mit nächsten Sitzungen und Quellenangabe.",
+                               "../../", inhalt), encoding="utf-8")
+        (ziel.parent / "termine.ics").write_text(_kalender(t, straenge, daten, stand), encoding="utf-8", newline="")
+        pfade.append(f"{PFAD}{t['key']}/index.html")
+        karten.append(f'      <li><a href="{t["key"]}/">{e(t["titel"])}</a> <span class="klein">{n} Vorgänge</span></li>')
+    inhalt = ("    <h1>Themen</h1>\n"
+              '    <p class="einleitung">Je Thema eine Seite: welche Vorgänge die Gremien der Stadt dazu beraten haben und '
+              "beraten werden, in wenigen Strängen, mit den nächsten Sitzungen und Quellenangabe. Die Zuordnung ist "
+              "abgeleitet und je Strang begründet.</p>\n"
+              '    <ul class="ortsteile">\n' + "\n".join(karten) + "\n    </ul>")
+    ziel = out / PFAD / "index.html"
+    ziel.write_text(_seite("Themen", "Themenseiten: Vorgänge der Gremien nach Thema, mit nächsten Sitzungen und "
+                           "Quellenangabe.", "../", inhalt), encoding="utf-8")
+    return [f"{PFAD}index.html"] + pfade
+
+
+# --- Prüfbogen ------------------------------------------------------------------------------------------------------
+
+def stichprobe(thema, daten, je_strang=5, ohne=8):
+    """Stichprobe zur Prüfung von Hand: je Strang bis zu `je_strang` zugeordnete Vorgänge und bis zu `ohne` nicht
+    zugeordnete, deren Titel ein Wort aus `kandidat` nennt (Gegenprobe: fehlt dort etwas?). Feste Auswahl (Hash der
+    Vorgangsnummer), damit ein erneuter Lauf dieselbe Stichprobe ergibt."""
+    schluessel = lambda v: hashlib.sha256(f'{thema["key"]}|{v.get("reference")}'.encode()).hexdigest()
+    straenge = zuordnen(thema, daten)
+    zeilen = []
+    titel_je = {s["key"]: s for s in thema["straenge"]}
+    for key, liste in straenge.items():
+        for v in sorted(liste, key=schluessel)[:je_strang]:
+            zeilen.append({"thema": thema["titel"], "art": "zugeordnet", "strang": titel_je[key]["titel"],
+                           "grund": titel_je[key]["grund"], "v": v})
+    drin = {v.get("reference") for liste in straenge.values() for v in liste}
+    # Gegenprobe: nicht zugeordnete Vorgänge, deren Titel ein Wort aus `kandidat` nennt (weiter gefasst als die Regeln)
+    kandidaten = [v for v in _vorgaenge(daten) if v.get("reference") not in drin and thema.get("kandidat")
+                  and re.search(thema["kandidat"], v.get("name") or "", re.I)]
+    for v in sorted(kandidaten, key=schluessel)[:ohne]:
+        zeilen.append({"thema": thema["titel"], "art": "nicht zugeordnet (Gegenprobe)", "strang": "", "grund": "", "v": v})
+    return zeilen

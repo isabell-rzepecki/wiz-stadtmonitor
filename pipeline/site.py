@@ -8,7 +8,7 @@ import shutil
 import urllib.parse
 from datetime import date
 
-from . import aktuellseiten, config, ortsteilseiten, vorgangsseiten
+from . import aktuellseiten, config, ortsteilseiten, themen, vorgangsseiten
 
 
 def build(out=config.SITE_OUT, mit_daten=True):
@@ -34,6 +34,9 @@ def build(out=config.SITE_OUT, mit_daten=True):
     vorgangsseiten.erzeugen(out, mit_daten)
     # Unterseiten zum Block „Aktuell“ im Startfenster (Übernahme aus dem Ratsatlas, 05.12.2026)
     aktuellseiten.erzeugen(out, mit_daten)
+    # Themenseiten (pipeline/themen.py): nur freigegebene Themen; ohne Seiten fehlt auch der Link im Menü „Politik“
+    if not themen.erzeugen(out, mit_daten):
+        themen_link_entfernen(out / "index.html")
     fusszeilen_einsetzen(out)
     stadtname_ausfuellen(out)
     vorschau_ausfuellen(out)
@@ -134,11 +137,21 @@ VORSCHAU_SEITEN = ("index.html", "wohnen.html", "erfassen.html", "quellen.html",
                    "teilen/index.html", "barrierefreiheit.html", "einfache-sprache.html")
 
 
+def themen_link_entfernen(seite):
+    """Link „Themenseiten“ im Menü „Politik“ (zwischen <!-- themen --> und <!-- /themen -->) entfernen, solange kein Thema
+    freigegeben ist."""
+    if seite.exists():
+        text = seite.read_text(encoding="utf-8")
+        seite.write_text(re.sub(r"<!-- themen -->.*?<!-- /themen -->", "", text, flags=re.S), encoding="utf-8")
+
+
 def oeffentliche_seiten(out):
     """Öffentliche Seiten mit Vorschau, Canonical und Eintrag in der Sitemap: feste Seiten und die Seiten je Ortsteil."""
-    ortsteile = sorted(str(p.relative_to(out)) for p in [*out.glob("ortsteil/*/index.html"), *out.glob("gremium/*/index.html"), *out.glob("vorgang/*/index.html")])
+    ortsteile = sorted(str(p.relative_to(out)) for p in [*out.glob("ortsteil/*/index.html"), *out.glob("gremium/*/index.html"),
+                                                          *out.glob("vorgang/*/index.html"), *out.glob("thema/*/index.html")])
     erzeugt = [d for d in ("sitzungen/index.html", "ortsteile/index.html", "gremien/index.html",
-                           "naechste-sitzungen/index.html", "neu-auf-der-tagesordnung/index.html") if (out / d).exists()]
+                           "naechste-sitzungen/index.html", "neu-auf-der-tagesordnung/index.html", "thema/index.html")
+               if (out / d).exists()]
     return list(VORSCHAU_SEITEN) + erzeugt + ortsteile
 
 
