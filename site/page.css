@@ -47,3 +47,36 @@ a { color: var(--accent-ink); }
 @media (max-width: 440px) { .page-head { gap: 8px; } .page-brand { font-size: 17px; gap: 7px; } .page-brand img { width: 26px; height: 26px; } .page-back { padding: 6px 10px; font-size: 14px; white-space: nowrap; } }
 /* Breite Tabellen (z. B. Datenquellen) scrollen für sich, statt die ganze Seite zu verbreitern */
 .tabelle-rahmen { max-width: 100%; overflow-x: auto; }
+/* Teilen (pipeline/site.py, teilen_einsetzen; site/teilen-knopf.js): Knopf neben „Zur Karte“ mit Aufklappfeld, Zeile am Ende */
+.kopf-aktionen { position: relative; display: flex; align-items: center; gap: 8px; flex: none; }
+/* Feld an der rechten Kante der Knopfgruppe ausgerichtet (nicht am Knopf), damit es auf schmalen Handys im Bild bleibt */
+.teilen-menue { position: static; }
+.teilen-menue > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); }
+.teilen-menue > summary::-webkit-details-marker { display: none; }
+.teilen-menue[open] > summary { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.teilen-symbol { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.teilen-feld { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; width: max-content; min-width: 210px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(26, 26, 26, 0.16); }
+.teilen-feld.links { right: auto; left: 0; }
+.teilen-aktion { display: block; font: inherit; font-weight: 700; font-size: 15px; line-height: 1.3; text-align: left; padding: 10px 12px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--accent-ink); text-decoration: none; cursor: pointer; }
+.teilen-aktion:hover { background: var(--accent-tint); }
+.teilen-aktion[hidden] { display: none; }
+.teilen-status { font-size: 14px; color: var(--muted); }
+.teilen-feld .teilen-status { padding: 0 12px; }
+.teilen-feld .teilen-status:not(:empty) { padding: 4px 12px 2px; }
+.teilen-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 32px 0 0; padding-top: 18px; border-top: 1px solid var(--line); }
+.page .teilen-label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 700; }
+.teilen-label .teilen-symbol { color: var(--accent-ink); }
+.teilen-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.teilen-zeile .teilen-aktion { padding: 7px 14px; background: var(--accent-tint); }
+.teilen-zeile .teilen-aktion:hover { box-shadow: inset 0 0 0 2px var(--accent-ink); }
+.teilen-zeile .teilen-status { flex-basis: 100%; }
+@media (max-width: 620px) { .teilen-knopf { padding: 8px 10px; } .teilen-wort { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@media (max-width: 440px) { .kopf-aktionen { gap: 6px; } .teilen-knopf { padding: 6px 8px; } }
+/* Handys und schmale Fenster mit Teilen-Knopf: Wortmarke zweizeilig („Stadtmonitor“ über dem Stadtnamen), damit der Kopf passt */
+@media (max-width: 620px) {
+  .page-head .page-brand { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; line-height: 1.02; min-width: 0; }
+  .page-head .page-brand img { grid-row: span 2; }
+}

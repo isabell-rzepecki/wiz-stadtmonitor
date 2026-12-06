@@ -19,6 +19,8 @@ python3 -c "from pathlib import Path; from unittest import mock; from pipeline i
 python3 -c "import copy; from pathlib import Path; from unittest import mock; from pipeline import config, themen; c = copy.deepcopy(config.STADT); c['themen']['freigegeben'] = [t['key'] for t in c['themen']['liste']]; mock.patch.object(config, 'STADT', c).start(); mock.patch.object(config, 'EXPORT', Path('$TMP/test/data/export')).start(); themen.erzeugen(Path('$TMP/test'))"
 # Unterseiten zum Block „Aktuell“ zu den Testdaten (pipeline/aktuellseiten.py; Stand der Testdaten 23.10.2026)
 python3 -c "from pathlib import Path; from unittest import mock; from pipeline import config, aktuellseiten; mock.patch.object(config, 'EXPORT', Path('$TMP/test/data/export')).start(); aktuellseiten.erzeugen(Path('$TMP/test'))"
+# Teilen-Knopf und -Zeile in die eben erzeugten Seiten (pipeline/site.py, teilen_einsetzen; sonst im Build)
+python3 -c "from pathlib import Path; from pipeline import site; site.teilen_einsetzen(Path('$TMP/test'))"
 # Kalender und Feeds zu den Testdaten (pipeline/abo.py), Stand fest wie die Uhr im Browsertest
 python3 -c "import json; from pathlib import Path; from pipeline import abo; abo.schreiben(json.load(open('tests/fixtures/vorgaenge.json', encoding='utf-8')), '2026-10-24T10:00:00Z', Path('$TMP/test/data/export/abo'))"
 # Kartenebene Bauleitplanung: eine erfundene Testfläche (keine Daten der Stadt; deren Umringe liegen nicht im Repository)

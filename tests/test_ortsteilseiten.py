@@ -129,7 +129,8 @@ class Ortsteilseiten(unittest.TestCase):
             for name in ("barrierefreiheit.html", "einfache-sprache.html"):
                 seite = (out / name).read_text(encoding="utf-8")
                 self.assertIn('href="mailto:', seite)  # Kontakt aus der Konfiguration
-                self.assertNotIn("<script", seite)
+                # ohne Skripte bis auf den Teilen-Knopf (Zusatz; E-Mail funktioniert auch ohne Skript)
+                self.assertEqual(re.findall(r"<script[^>]*>", seite), ['<script src="teilen-knopf.js" defer>'])
                 self.assertIn(f'href="{name}"', (out / "index.html").read_text(encoding="utf-8"))
             self.assertIn('href="sitzungen/"', (out / "index.html").read_text(encoding="utf-8"))
             seite = (out / "ortsteil" / "kernstadt" / "index.html").read_text(encoding="utf-8")

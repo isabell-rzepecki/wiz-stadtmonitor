@@ -3,6 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from html import unescape as html_unescape
+
 from pipeline import site
 
 
@@ -97,9 +99,60 @@ class Seite(unittest.TestCase):
                 for endung in (".png", ".jpg", "@2x.jpg"):
                     self.assertIn(f'href="{n}{endung}" download', text)
             self.assertIn('property="og:url" content="https://stadtmonitor-witzenhausen.de/teilen/"', text)
-            self.assertNotIn("<script", text)
+            # ohne eigene Skripte; nur der Teilen-Knopf im Seitenkopf (site/teilen-knopf.js)
+            self.assertEqual(re.findall(r"<script[^>]*>", text), ['<script src="../teilen-knopf.js" defer>'])
             for andere in ("index.html", "impressum.html", "datenschutz.html"):
                 self.assertIn('href="teilen/"', (out / andere).read_text(encoding="utf-8"), andere)
+
+    def test_teilen_auf_allen_textseiten(self):
+        # Teilen (06.12.2026): Knopf neben „Zur Karte“ und Zeile am Ende; Link kopieren und Geräte-Menü erst mit Skript,
+        # E-Mail auch ohne; geteilt wird die kanonische Adresse; Wohnen und die Karte teilen die aktuelle Ansicht
+        import re
+        import urllib.parse
+        basis = site.config.SITE_URL.rstrip("/") + "/"
+        with tempfile.TemporaryDirectory() as d:
+            out = site.build(Path(d) / "_site", mit_daten=False)
+            for pfad, vor, zeile in (("impressum.html", "", True), ("quellen.html", "", True), ("teilen/index.html", "../", False),
+                                     ("ortsteil/gertenbach/index.html", "../../", True), ("wohnen.html", "", False),
+                                     ("einfache-sprache.html", "", True)):
+                text = (out / pfad).read_text(encoding="utf-8")
+                self.assertEqual(text.count('<details class="teilen-menue">'), 1, pfad)
+                self.assertEqual(text.count('class="teilen teilen-zeile"'), 1 if zeile else 0, pfad)
+                self.assertEqual(text.count(f'<script src="{vor}teilen-knopf.js" defer></script>'), 1, pfad)
+                kopf = text.split('<header class="page-head">')[1].split("</header>")[0] if "page-head" in text else text
+                self.assertLess(kopf.index('class="teilen-menue"'), kopf.index('<a class="page-back"'), pfad)
+                for knopf in ("teilen-kopieren", "teilen-apps"):
+                    self.assertRegex(text, rf'<button type="button" class="teilen-aktion {knopf}" hidden>', pfad)
+                url = basis + pfad.removesuffix("index.html")
+                titel = html_unescape(re.search(r"<title>(.*?)</title>", text, re.S).group(1))
+                self.assertIn("Stadtmonitor Witzenhausen", titel, pfad)
+                mail = html_unescape(re.search(r'class="teilen-aktion teilen-mail" href="([^"]+)"', text).group(1))
+                abfrage = urllib.parse.parse_qs(urllib.parse.urlsplit(mail).query)
+                self.assertEqual(abfrage["subject"], [titel], pfad)
+                self.assertEqual(abfrage["body"], [f"{titel}\r\n{url}"], pfad)
+                if pfad == "wohnen.html":
+                    self.assertIn("data-ansicht", text)
+                else:
+                    self.assertIn(f'data-url="{url}"', text, pfad)
+            # Karte: Menü „Teilen“ mit der aktuellen Ansicht und dem Material
+            start = (out / "index.html").read_text(encoding="utf-8")
+            self.assertIn('data-mega="mega-teilen"', start)
+            self.assertRegex(start, r'(?s)id="mega-teilen"[^>]*hidden>.*?class="card-actions teilen" data-ansicht>.*?href="teilen/"')
+            self.assertIn('<script src="teilen-knopf.js" defer></script>', start)
+            # nicht im internen Bereich, nicht auf der Erfassung und der Fehlerseite; zweimal ausgeführt ändert nichts
+            for pfad in ("intern/index.html", "erfassen.html", "404.html"):
+                self.assertNotIn("teilen-menue", (out / pfad).read_text(encoding="utf-8"), pfad)
+            vorher = (out / "impressum.html").read_text(encoding="utf-8")
+            site.teilen_einsetzen(out)
+            self.assertEqual((out / "impressum.html").read_text(encoding="utf-8"), vorher)
+
+    def test_teilen_mailto(self):
+        # Sonderzeichen im Titel sicher kodiert; Zeilenumbruch nach RFC 6068 (CRLF); ohne Adresse nur der Titel
+        import urllib.parse
+        a = site.teilen_mailto("Haushalt & Finanzen – Stadtmonitor", "https://example.org/thema/?x=1")
+        self.assertTrue(a.startswith("mailto:?subject=Haushalt%20%26%20Finanzen%20%E2%80%93%20Stadtmonitor&body="))
+        self.assertEqual(urllib.parse.parse_qs(a.split("?", 1)[1])["body"], ["Haushalt & Finanzen – Stadtmonitor\r\nhttps://example.org/thema/?x=1"])
+        self.assertEqual(site.teilen_mailto("Titel", ""), "mailto:?subject=Titel&body=Titel")
 
     def test_verantwortliche_stelle_aus_konfiguration(self):
         # eine Quelle (stadt.json) für Datenschutzseite und App; ohne Angabe bleibt die Leerstelle sichtbar

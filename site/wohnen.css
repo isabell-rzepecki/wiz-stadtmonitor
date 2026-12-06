@@ -93,3 +93,5 @@ body.wohnen:has(.module:not([hidden])) .maplibregl-ctrl-top-right { right: 436px
   .info { bottom: 12px; right: 56px; max-height: 45dvh; }
 }
 .info:has(#info-inhalt[hidden]) { right: auto; }
+/* Aufklappfeld „Teilen“ in der Leiste liegt über den Angaben */
+.leiste:has(.teilen-menue[open]) { z-index: 20; }

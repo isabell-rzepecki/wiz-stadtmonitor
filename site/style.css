@@ -641,3 +641,7 @@ svg.spark { display: block; margin-left: auto; }
 /* Tastatur auf der Karte: Fokus auf Punkten und Flächen sichtbar */
 .leaflet-interactive:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
 path.leaflet-interactive:focus-visible { stroke: var(--accent-ink); stroke-width: 4px; outline: none; }
+/* Teilen der aktuellen Ansicht (Menü „Teilen“, site/teilen-knopf.js): Kopieren und Geräte-Menü erscheinen erst mit Skript */
+.card-actions .btn[hidden] { display: none; }
+.teilen-status { flex-basis: 100%; font-size: 14px; color: var(--text-muted); }
+.teilen-status:empty { display: none; }
