@@ -3,8 +3,11 @@ vom 05.12.2026): je Thema die Vorgänge aus den Einladungen in wenigen Strängen
 nächsten Sitzungen, Beratungen je Monat und Kalender.
 
 Zuordnung (config/stadt.json → themen.liste): feste Regeln aus Gremium und Wörtern im Titel; die erste passende Regel
-eines Themas gilt, ohne Treffer der Strang `sonst`, wenn der Vorgang in einem Gremium des Themas beraten wurde. Ein
-Vorgang steht je Thema in höchstens einem Strang, in mehreren Themen darf er stehen. Die Einladungen nennen kein
+eines Themas gilt, ohne Treffer der Strang `sonst`, wenn der Vorgang in einem Gremium des Themas beraten wurde und
+keine Regel eines anderen Themas auf ihn zutrifft (sonst steht er dort, nicht als „weiterer Vorgang“ hier). `ohne`
+schließt Vorgänge nach Wörtern im Titel aus: am Thema (gar nicht in diesem Thema) oder an einer Regel (diese Regel
+gilt nicht). Ein Vorgang steht je Thema in höchstens einem Strang, in mehreren Themen darf er stehen. Die Regeln sind
+nach der Prüfung einer Stichprobe von Hand (06.12.2026) angepasst. Die Einladungen nennen kein
 federführendes Amt; die Zuordnung ist deshalb ungenauer als in den Ratsatlassen und je Vorgang mit Grund angegeben.
 
 Seiten und Kalender entstehen nur für Themen in themen.freigegeben, nach Prüfung einer Stichprobe von Hand
@@ -57,6 +60,8 @@ def passt(regel, v, gremien_v):
         return False
     if regel.get("gremien") and not set(regel["gremien"]) & gremien_v:
         return False
+    if regel.get("ohne") and re.search(regel["ohne"], _titel(v), re.I):
+        return False
     return bool(regel.get("plaene") or regel.get("titel") or regel.get("gremien"))
 
 
@@ -72,15 +77,30 @@ def _vorgaenge(daten):
     return out
 
 
+def _ausgeschlossen(thema, v):
+    return bool(thema.get("ohne") and re.search(thema["ohne"], _titel(v), re.I))
+
+
+def _merkmal(thema, v, gremien_v):
+    """Strang der ersten passenden Regel des Themas, ohne `sonst`; None, wenn keine passt oder das Thema ihn ausschließt."""
+    if _ausgeschlossen(thema, v):
+        return None
+    return next((r["strang"] for r in thema["regeln"] if passt(r, v, gremien_v)), None)
+
+
 def zuordnen(thema, daten):
     """{Strang: [Vorgang, …]} eines Themas, je Strang neueste zuerst (Datum der letzten Beratung)."""
     gremium = _gremien_je_sitzung(daten)
     straenge = {s["key"]: [] for s in thema["straenge"]}
     eigene = set(thema.get("gremien") or ())
+    andere = [t for t in themen() if t["key"] != thema["key"]]
     for v in _vorgaenge(daten):
+        if _ausgeschlossen(thema, v):
+            continue
         gremien_v = {gremium.get(s.get("sitzung"), "") for s in v["process"]}
-        treffer = next((r["strang"] for r in thema["regeln"] if passt(r, v, gremien_v)), None)
-        if not treffer and thema.get("sonst") and eigene & gremien_v:
+        treffer = _merkmal(thema, v, gremien_v)
+        if (not treffer and thema.get("sonst") and eigene & gremien_v
+                and not any(_merkmal(t, v, gremien_v) for t in andere)):
             treffer = thema["sonst"]
         if treffer:
             straenge[treffer].append(v)
@@ -164,7 +184,13 @@ def body(thema, straenge, daten, heute, vor="../../"):
                if s["date"] >= heute and (s.get("gremium_id") in eigene
                                           or any(x.get("reference") in refs for x in je_sitzung.get(s["id"], ())))]
     teile.append(f'    <h2 id="sitzungen">Nächste Sitzungen ({len(kommend)})</h2>')
-    teile += [_sitzung(s, _punkte(s, je_sitzung.get(s["id"], [])), vor, i == 0) for i, s in enumerate(kommend)] or \
+    # Sitzungen anderer Gremien (etwa der Stadtverordnetenversammlung) nur mit den Punkten zum Thema
+    def sitzung(s, offen):
+        alle_p = _punkte(s, je_sitzung.get(s["id"], []))
+        if s.get("gremium_id") in eigene:
+            return _sitzung(s, alle_p, vor, offen)
+        return _sitzung(s, [p for p in alle_p if p[2] in refs], vor, offen, gesamt=len(alle_p))
+    teile += [sitzung(s, i == 0) for i, s in enumerate(kommend)] or \
              ["    <p>Zurzeit ist keine passende Sitzung angekündigt. Die Stadt lädt etwa ein bis zwei Wochen vorher ein.</p>"]
     teile.append(f'    <p class="klein"><a href="termine.ics">Termine zu diesem Thema abonnieren (Kalender, .ics)</a></p>')
     teile.append('    <h2 id="verlauf">Beratungen im Verlauf</h2>')

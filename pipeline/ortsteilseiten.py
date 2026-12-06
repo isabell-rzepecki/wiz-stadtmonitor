@@ -289,9 +289,14 @@ def _punkte(sitzung, vorgaenge):
     return sorted(out, key=lambda t: [int(x) if x.isdigit() else 0 for x in str(t[0]).split(".")])
 
 
-def _sitzung(s, punkte, vor, offen):
+def _sitzung(s, punkte, vor, offen, gesamt=None):
+    """`gesamt`: Zahl aller Punkte, wenn `punkte` nur eine Auswahl ist (Themenseiten)."""
     zeit = f", {e(s['time'])} Uhr" if s.get("time") else ""
-    anzahl = f'<span class="anzahl">{len(punkte)} {"Punkt" if len(punkte) == 1 else "Punkte"}</span>' if punkte else ""
+    if gesamt and gesamt != len(punkte):
+        text = f"{len(punkte)} von {gesamt} Punkten zum Thema"
+    else:
+        text = f'{len(punkte)} {"Punkt" if len(punkte) == 1 else "Punkte"}'
+    anzahl = f'<span class="anzahl">{text}</span>' if punkte else ""
     info = " · ".join(x for x in (e(s["ort"]) if s.get("ort") else "",
                                   f'<a href="{e(s["pdf"])}" rel="noopener">Einladung (PDF)</a>' if s.get("pdf") else "") if x)
     tops = "".join(f'<li><span class="top">TOP {e(str(t))}</span> '

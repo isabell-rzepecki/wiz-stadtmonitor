@@ -1,5 +1,6 @@
 """Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, 05.12.2026) mit erfundenen Daten: Regeln aus
-Gremium und Titel, erste passende Regel, Strang „sonst“, Pläne, Zeitraum, Seiten nur mit Freigabe, Stichprobe."""
+Gremium und Titel, erste passende Regel, Strang „sonst“, Ausschlüsse, Pläne, Zeitraum, Seiten nur mit Freigabe,
+Stichprobe; Fälle aus der Prüfung der Stichprobe von Hand (06.12.2026)."""
 import copy
 import json
 import re
@@ -58,12 +59,14 @@ class Konfiguration(unittest.TestCase):
             self.assertTrue(t["sonst"] is None or t["sonst"] in straenge, t["key"])
             self.assertLessEqual(set(t["gremien"]), gremien, t["key"])
             for r in t["regeln"]:
-                if r.get("titel"):
-                    re.compile(r["titel"])
+                for feld in ("titel", "ohne"):
+                    if r.get(feld):
+                        re.compile(r[feld])
             re.compile(t["kandidat"])
+            re.compile(t.get("ohne") or "")
             self.assertIn("{stadt}", t["lead"])
-        # vor der Prüfung der Stichprobe von Hand ist kein Thema freigegeben
-        self.assertEqual(themen.freigegeben(), [])
+        # alle fünf Themen nach Prüfung der Stichprobe von Hand freigegeben (06.12.2026)
+        self.assertEqual([t["key"] for t in themen.freigegeben()], [t["key"] for t in liste])
 
 
 class Zuordnung(unittest.TestCase):
@@ -79,6 +82,31 @@ class Zuordnung(unittest.TestCase):
         self.assertNotIn("A/4", alle)                       # weder Merkmal noch Gremium des Themas
         self.assertNotIn("A/6", alle)                       # Verfahrenspunkt
         self.assertNotIn("A/7", alle)                       # vor Beginn der Daten (Juli 2024)
+
+    def test_ausschluesse_und_merkmal_anderer_themen(self):
+        daten = copy.deepcopy(DATEN)
+        daten["vorgaenge"] += [
+            _v("B/1", "[Test] Pumptrack am Werraufer", [("s1", "2026-11-10")]),
+            _v("B/2", "[Test] Kenntnisgabe einer überplanmäßigen Ausgabe für die Sanierung der Brücke", [("s1", "2026-11-10")]),
+            _v("B/3", "[Test] Verkauf eines Grundstücks im Baugebiet „Alter Sportplatz“", [("s1", "2026-11-10")]),
+            _v("B/4", "[Test] Perspektive Gebäude Kampstraße 3 / Jugendraum", [("s1", "2026-11-10")]),
+            _v("B/5", "[Test] Pflege Rundwanderweg", [("s1", "2026-11-10")]),
+        ]
+        wo = {}
+        for t in themen.themen():
+            for k, liste in themen.zuordnen(t, daten).items():
+                for v in liste:
+                    wo.setdefault(v["reference"], set()).add(k)
+        # im Bauausschuss beraten, aber Merkmal eines anderen Themas: dort, nicht unter „Weitere Vorgänge“
+        self.assertEqual(wo["B/1"], {"sport"})
+        # über- und außerplanmäßige Ausgaben nur unter Haushalt und Finanzen
+        self.assertEqual(wo["B/2"], {"ausgaben"})
+        # Regel „Sport“ gilt nicht für ein Baugebiet dieses Namens
+        self.assertEqual(wo["B/3"], {"bauvorhaben"})
+        # Straße nur als Adresse ist kein Verkehrsthema; Jugendraum zählt
+        self.assertEqual(wo["B/4"], {"kinder-jugend"})
+        # „Pflege“ eines Wegs ist keine Pflege im sozialen Sinn
+        self.assertEqual(wo["B/5"], {"tourismus-kultur"})
 
     def test_stichprobe_fest_mit_gegenprobe(self):
         daten = copy.deepcopy(DATEN)
@@ -103,6 +131,11 @@ class Seiten(unittest.TestCase):
         with mock.patch.object(config, "EXPORT", export), mock.patch.object(config, "STADT", cfg):
             return out, themen.erzeugen(out)
 
+    def test_alle_freigegeben(self):
+        out, pfade = self._bauen(copy.deepcopy(config.STADT["themen"]["freigegeben"]))
+        self.assertEqual(len(pfade), 6)
+        self.assertTrue(all((out / p).is_file() for p in pfade))
+
     def test_ohne_freigabe_keine_seiten(self):
         out, pfade = self._bauen([])
         self.assertEqual(pfade, [])
@@ -122,6 +155,9 @@ class Seiten(unittest.TestCase):
         self.assertLess(verkehr.index("vl-trenner"), verkehr.index("Gehweg am Markt"))
         self.assertIn('href="../../vorgang/a-1/"', seite)
         self.assertIn("Nächste Sitzungen (1)", seite)       # Stadtverordnetenversammlung mit A/1, A/5 auf der Tagesordnung
+        # Sitzung eines anderen Gremiums: nur die Punkte zum Thema (A/4 steht dort, gehört nicht zum Thema)
+        self.assertIn('<span class="anzahl">2 von 3 Punkten zum Thema</span>', seite)
+        self.assertNotIn("Bericht ohne Bezug", seite)
         self.assertIn('<figure class="thema-monate">', seite)
         self.assertNotIn("entschieden", seite.lower())
         self.assertEqual(re.findall(r"<script[^>]*>", seite), ['<script src="../../seitennav.js" defer>'])
@@ -132,7 +168,9 @@ class Seiten(unittest.TestCase):
         self.assertIn('<a href="bauen-verkehr-umwelt/">Bauen, Verkehr und Umwelt</a>', uebersicht)
 
     def test_menue_und_sitemap_ohne_freigabe(self):
-        with tempfile.TemporaryDirectory() as d:
+        cfg = copy.deepcopy(config.STADT)
+        cfg["themen"]["freigegeben"] = []
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(config, "STADT", cfg):
             out = site.build(Path(d) / "_site", mit_daten=False)
             index = (out / "index.html").read_text(encoding="utf-8")
             self.assertNotIn('href="thema/"', index)

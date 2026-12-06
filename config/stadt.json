@@ -1459,8 +1459,8 @@
     ]
   },
   "themen": {
-    "_hinweis": "Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, Entscheidungen 05.12.2026): je Thema Stränge mit festen Regeln aus Gremium und Wörtern im Titel, erste passende Regel gilt. Regel: titel (regulärer Ausdruck, ohne Groß- und Kleinschreibung, auch auf die Titel der Tagesordnungspunkte), gremien (Kennungen; beide Angaben zusammen: beides muss zutreffen), plaene (true: Vorgang mit Bebauungsplan oder FNP). sonst: Strang für Vorgänge aus den Gremien des Themas ohne Treffer. Seiten und Kalender nur für Themen in freigegeben (nach Prüfung der Stichprobe von Hand, tools/themen_pruefbogen.py).",
-    "freigegeben": [],
+    "_hinweis": "Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, Entscheidungen 05.12.2026): je Thema Stränge mit festen Regeln aus Gremium und Wörtern im Titel, erste passende Regel gilt. Regel: titel (regulärer Ausdruck, ohne Groß- und Kleinschreibung, auch auf die Titel der Tagesordnungspunkte), gremien (Kennungen; beide Angaben zusammen: beides muss zutreffen), plaene (true: Vorgang mit Bebauungsplan oder FNP). sonst: Strang für Vorgänge aus den Gremien des Themas ohne Treffer, wenn auch keine Regel eines anderen Themas zutrifft. ohne (regulärer Ausdruck): am Thema schließt er Vorgänge ganz aus, an einer Regel nur diese Regel. Regeln angepasst nach der Prüfung der Stichprobe von Hand (06.12.2026). Seiten und Kalender nur für Themen in freigegeben (nach Prüfung der Stichprobe von Hand, tools/themen_pruefbogen.py).",
+    "freigegeben": ["bauen-verkehr-umwelt", "soziales-familie-jugend-sport", "stadtentwicklung-tourismus-kultur", "haushalt-finanzen", "feuerwehr-sicherheit"],
     "seit": "2024-07-01",
     "liste": [
       {
@@ -1481,12 +1481,12 @@
           {
             "key": "energie-umwelt",
             "titel": "Energie, Klima und Umwelt",
-            "grund": "Titel nennt Energie, Wärme, Photovoltaik, Klima, Umwelt, Wald, Bäume, Wasser, Abwasser o. Ä."
+            "grund": "Titel nennt Energie, Wärme, Photovoltaik, Klima, Umwelt, Wald, Bäume, Gewässer, Abwasser, Abfall, Luft o. Ä."
           },
           {
             "key": "verkehr",
             "titel": "Straßen, Wege und Verkehr",
-            "grund": "Titel nennt Straße, Weg, Radverkehr, Parken, Verkehr, Brücke, Beleuchtung o. Ä."
+            "grund": "Titel nennt Straßen (nicht nur als Adresse), Wege, Radverkehr, Parken, Verkehr, Bus, Brücke, Mobilität o. Ä."
           },
           {
             "key": "bauvorhaben",
@@ -1510,18 +1510,19 @@
           },
           {
             "strang": "energie-umwelt",
-            "titel": "Energie|Photovoltaik|PV-Anlage|Solar|Windkraft|Windenergie|Nahwärme|Wärmeplan|Klima|Umwelt|Naturschutz|Bäume|Baumschutz|Wald|Hochwasser|Gewässer|Abwasser|Trinkwasser|Wasserversorgung|Abfall|Ausgleichsfläche"
+            "titel": "Energie|Photovoltaik|PV-Anlage|Solar|Windkraft|Windenergie|Nahwärme|Wärmeplan|Klima|Umwelt|Naturschutz|Bäume|Baum(pflege|schutz|fällung|pflanz|kataster|bestand)|Wald|Hochwasser|Gewässer|Uferstreifen|Bachlauf|Abwasser|Trinkwasser|Wasserversorgung|Abfall|Ausgleichsfläche|Luftmess|Luftqualität|Luftreinhalt|Feinstaub|Lärmschutz"
           },
           {
             "strang": "verkehr",
-            "titel": "Straße|Gehweg|Radweg|Radverkehr|Fahrrad|Parkplatz|Parken|Verkehr|Tempo|Geschwindigkeit|Bushaltestelle|ÖPNV|Brücke|Kreisel|Straßenbeleuchtung|Winterdienst|Wirtschaftsweg"
+            "titel": "\\bStra(ß|ss)e|Kreisstraße|Landesstraße|Bundesstraße|\\bB \\d{2,3}\\b|Ortsdurchfahrt|Gehweg|Radweg|Radverkehr|Fahrrad|Fußgänger|Parkplatz|Parken|Verkehr|Tempo|Geschwindigkeit|Bushaltestelle|Buslinie|Bürgerbus|Shuttle|ÖPNV|Brücke|Kreisel|Winterdienst|Wirtschaftsweg|Ladeinfrastruktur|Ladesäule|Ladestation|Mobilität|E-Mobil|Carsharing"
           },
           {
             "strang": "bauvorhaben",
             "titel": "Sanierung|Neubau|Umbau|Anbau|Baugebiet|Erschließung|Grundstück|Bauvorhaben|Bauantrag|Dorfgemeinschaftshaus|Friedhof"
           }
         ],
-        "sonst": "bauen-weitere"
+        "sonst": "bauen-weitere",
+        "ohne": "überplanmäßig|außerplanmäßig"
       },
       {
         "key": "soziales-familie-jugend-sport", "kandidat": "familie|eltern|alter|verein|bürger|hilfe|gemeinschaft|spiel|freizeit|treff",
@@ -1544,12 +1545,12 @@
           {
             "key": "soziales",
             "titel": "Senioren, Soziales und Integration",
-            "grund": "Titel nennt Senioren, Soziales, Integration, Pflege, Gesundheit, Inklusion, Ehrenamt o. Ä."
+            "grund": "Titel nennt Senioren, Soziales, Integration, Pflege (Alten- und Krankenpflege), Gesundheit, Inklusion, Ehrenamt, Generationen o. Ä."
           },
           {
             "key": "sport",
             "titel": "Sport und Freizeit",
-            "grund": "Titel nennt Sport, Turnhalle, Schwimmbad, Freibad, Sportplatz o. Ä."
+            "grund": "Titel nennt Sport, Turnhalle, Schwimmbad, Freibad, Sportplatz, Pumptrack o. Ä."
           },
           {
             "key": "soziales-weitere",
@@ -1560,18 +1561,20 @@
         "regeln": [
           {
             "strang": "kinder-jugend",
-            "titel": "Kita|Kindertages|Kindergarten|Kinder|Jugend|Schul|Spielplatz|Ferienspiel|Betreuung"
+            "titel": "Kita|Kindertages|Kindergarten|Kinder|Jugend|Schul|Spielpl|Ferienspiel|Betreuung"
           },
           {
             "strang": "soziales",
-            "titel": "Senior|Sozial|Integration|Ausländer|Geflüchtet|Flüchtling|Obdach|Pflege|Gesundheit|Ärzt|Arztpraxis|Inklusion|Barrierefrei|Ehrenamt|Tafel"
+            "titel": "Senior|Sozial|Integration|Ausländer|Geflüchtet|Flüchtling|Obdach|Altenpflege|Tagespflege|Pflege(dienst|heim|stütz|beratung|bedürft|kr|einricht|platz|plätze)|Gesundheit|Ärzt|Arztpraxis|Inklusion|Barrierefrei|Ehrenamt|Generationen|Demokratieförder|\\bTafel|Kleiderladen|Kleiderkammer|\\bDRK"
           },
           {
             "strang": "sport",
-            "titel": "Sport|Turnhalle|Schwimmbad|Freibad|Hallenbad|Sportplatz|Bolzplatz"
+            "titel": "\\bSport|Turnhalle|Schwimmbad|Freibad|Hallenbad|Bolzplatz|Pumptrack|Skate|Bikepark|Soccer|Kunstrasen",
+            "ohne": "Baugebiet"
           }
         ],
-        "sonst": "soziales-weitere"
+        "sonst": "soziales-weitere",
+        "ohne": "überplanmäßig|außerplanmäßig"
       },
       {
         "key": "stadtentwicklung-tourismus-kultur", "kandidat": "markt|zentrum|dorf|entwicklung|konzept|fest|kunst|geschichte|gäste|attraktiv",
@@ -1586,7 +1589,7 @@
           {
             "key": "stadtentwicklung",
             "titel": "Innenstadt, Dorf- und Stadtentwicklung",
-            "grund": "Titel nennt Stadtentwicklung, Innenstadt, Altstadt, Dorfentwicklung, Leerstand, Einzelhandel, Gewerbe o. Ä."
+            "grund": "Titel nennt Stadtentwicklung, Innenstadt, Altstadt, Fußgängerzone, Dorfentwicklung, Dorfprojekte, Brachflächen, Leerstand, Einzelhandel, Gewerbe o. Ä."
           },
           {
             "key": "tourismus-kultur",
@@ -1602,14 +1605,15 @@
         "regeln": [
           {
             "strang": "stadtentwicklung",
-            "titel": "Stadtentwicklung|Innenstadt|Altstadt|Dorfentwicklung|Dorferneuerung|Stadtumbau|Städtebau|Leerstand|Marktplatz|Leitbild|Einzelhandel|Gewerbe|Wirtschaftsförderung|Förderprogramm"
+            "titel": "(?<!Ausschuss für )Stadtentwicklung(?!sausschuss)|Innenstadt|Altstadt|Dorfentwicklung|Dorferneuerung|Unser Dorf|Dorfprojekt|IKEK|Stadtumbau|Städtebau|Leerstand|Brachfläche|ehemalige[ns]? \\w*gelände|Marktplatz|Fußgängerzone|Leitbild|Einzelhandel|Gewerbe(?!steuer)|Wirtschaftsförderung"
           },
           {
             "strang": "tourismus-kultur",
-            "titel": "Touris|Kultur|Museum|Bibliothek|Kirschenmarkt|Kirmes|Stadtfest|Dorffest|Weihnachtsmarkt|Veranstaltung|Musik|Theater|Städtepartner|Partnerstadt|Denkmal|Gästeführ|Wanderweg"
+            "titel": "Touris|Kultur|Museum|Bibliothek|Kirschenmarkt|Kirmes|Stadtfest|Dorffest|Weihnachtsmarkt|Veranstaltung|Musik|Theater|Städtepartner|Partnerstadt|Denkmal|Gästeführ|Wanderweg|Kirschen|\\w+fest\\b"
           }
         ],
-        "sonst": "stadtentwicklung-weitere"
+        "sonst": "stadtentwicklung-weitere",
+        "ohne": "überplanmäßig|außerplanmäßig"
       },
       {
         "key": "haushalt-finanzen", "kandidat": "mittel|kosten|finanz|zuschuss|förder|kredit|darlehen|euro|ausgabe|einnahme|vergabe",
@@ -1624,7 +1628,7 @@
           {
             "key": "haushalt",
             "titel": "Haushalt, Nachträge und Jahresabschlüsse",
-            "grund": "Titel nennt Haushalt, Nachtrag, Jahresabschluss, Investitionsprogramm, Haushaltssicherung o. Ä."
+            "grund": "Titel nennt Haushalt, Nachtrag, Jahresabschluss, Investitionsprogramm, Mittel der Ortsbeiräte (Soforthilfemittel) o. Ä."
           },
           {
             "key": "ausgaben",
@@ -1634,12 +1638,12 @@
           {
             "key": "abgaben",
             "titel": "Gebühren, Beiträge und Steuern",
-            "grund": "Titel nennt Gebühren, Beiträge, Steuern, Hebesätze oder Entgelte"
+            "grund": "Titel nennt Gebühren, Beiträge, Steuern, Hebesätze, Entgelte oder Satzungen mit Gebühren (Entwässerung, Straßenreinigung)"
           },
           {
             "key": "beteiligungen",
             "titel": "Stadtwerke, Eigenbetriebe und Beteiligungen",
-            "grund": "Titel nennt Stadtwerke, Eigenbetrieb, Wirtschaftsplan, Beteiligungsbericht, Zweckverband o. Ä."
+            "grund": "Titel nennt Stadtwerke, Eigenbetrieb, Betriebsleitung, Wirtschaftsplan, Beteiligungsbericht, Zweckverband o. Ä."
           },
           {
             "key": "haushalt-weitere",
@@ -1654,15 +1658,16 @@
           },
           {
             "strang": "haushalt",
-            "titel": "Haushalt|Nachtrag|Jahresabschluss|Investitionsprogramm|Finanzplan|Eröffnungsbilanz|Schlussbericht"
+            "titel": "Haushalt(?!shilfe)|Nachtrag|Jahresabschluss|Investitionsprogramm|Finanzplan|Eröffnungsbilanz|Schlussbericht|Soforthilfe|Finanzmittel|Verfügungsmittel"
           },
           {
             "strang": "abgaben",
-            "titel": "Gebühr|Beitragssatzung|Beiträge|Steuer|Hebesatz|Entgelt|Satzung über die Erhebung"
+            "titel": "Gebühr|Beitragssatzung|Beiträge|Steuer|Hebesatz|Entgelt|Satzung über die Erhebung|Entwässerungssatzung|Straßenreinigung|Wasserversorgungssatzung|Abfallsatzung"
           },
           {
             "strang": "beteiligungen",
-            "titel": "Stadtwerke|Eigenbetrieb|Wirtschaftsplan|Beteiligungsbericht|Zweckverband|GmbH"
+            "titel": "Stadtwerke|Eigenbetrieb|Wirtschaftsplan|Beteiligungsbericht|Zweckverband|Betriebsleitung|GmbH",
+            "ohne": "Vorstellung"
           }
         ],
         "sonst": "haushalt-weitere"
@@ -1677,7 +1682,7 @@
           {
             "key": "feuerwehr",
             "titel": "Feuerwehr, Brand- und Katastrophenschutz",
-            "grund": "Titel nennt Feuerwehr, Brandschutz, Gerätehaus, Löschfahrzeug, Katastrophenschutz o. Ä."
+            "grund": "Titel nennt Feuerwehr, Brandschutz, Gerätehaus, Löschfahrzeug, Katastrophenschutz, Krisen- und Notfallvorsorge o. Ä."
           },
           {
             "key": "sicherheit",
@@ -1688,14 +1693,15 @@
         "regeln": [
           {
             "strang": "feuerwehr",
-            "titel": "Feuerwehr|Brandschutz|Gerätehaus|Feuerwehrhaus|Löschfahrzeug|Löschwasser|Katastrophenschutz|Sirene|Bedarfs- und Entwicklungsplan"
+            "titel": "Feuerwehr|Brandschutz|Gerätehaus|Feuerwehrhaus|Löschfahrzeug|Löschwasser|Katastrophenschutz|Bevölkerungsschutz|Sirene|Bedarfs- und Entwicklungsplan|Blackout|Stromausfall|Notstrom|Notfallversorgung|Notfallvorsorge|Krisen|kritische[rn]? Infrastruktur|Resilienz"
           },
           {
             "strang": "sicherheit",
             "titel": "öffentliche Sicherheit|Sicherheit und Ordnung|Gefahrenabwehr|Ordnungsbehörde|Ordnungspolizei|Polizei|Videoüberwachung|Waffenverbot"
           }
         ],
-        "sonst": null
+        "sonst": null,
+        "ohne": "überplanmäßig|außerplanmäßig"
       }
     ]
   }
