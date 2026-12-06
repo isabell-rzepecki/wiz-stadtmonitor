@@ -325,6 +325,59 @@ test("Themenseiten (im Test freigeschaltet): Übersicht, Stränge mit Grund, Nav
   }
 });
 
+test("Teilen: Knopf im Seitenkopf und Zeile am Ende der Textseiten, aktuelle Ansicht auf der Karte; Link kopieren und per E-Mail, ohne Verstöße und ohne seitliches Scrollen bei 1440, 390 und 320 px", async () => {
+  const BASIS = "https://stadtmonitor-witzenhausen.de/";
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    const page = await browser.newPage({ viewport: { width, height }, bypassCSP: true });  // axe als Skript
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    page.errors = [];
+    page.on("pageerror", (e) => page.errors.push(String(e)));
+    for (const pfad of ["impressum.html", "ortsteil/gertenbach/", "thema/haushalt-finanzen/", "vorgang/stv-066-2026/"]) {
+      await page.goto(SITE + pfad, { waitUntil: "load" });
+      const feld = page.locator(".teilen-feld");
+      assert.equal(await feld.isVisible(), false, pfad);
+      await page.locator("summary.teilen-knopf").click();
+      assert.equal(await feld.isVisible(), true, pfad);
+      // geteilt wird die Adresse der Seite auf der eigenen Domain, nicht die des Testservers
+      assert.equal(decodeURIComponent((await feld.locator(".teilen-mail").getAttribute("href")).split("body=")[1]).split("\r\n")[1], BASIS + pfad, pfad);
+      await feld.locator(".teilen-kopieren").click();
+      await page.waitForFunction(() => document.querySelector(".teilen-feld .teilen-status").textContent !== "");
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), BASIS + pfad, pfad);
+      const r = await feld.boundingBox();
+      assert.ok(r.x >= 0 && r.x + r.width <= width, `Feld im Bild bei ${width} px: ${pfad}`);
+      assert.deepEqual(await axe(page), [], `${pfad} bei ${width} px, Feld offen`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, `${pfad} bei ${width} px`);
+      await page.keyboard.press("Escape");
+      assert.equal(await feld.isVisible(), false, pfad);
+      assert.equal(await page.evaluate(() => document.activeElement.matches("summary.teilen-knopf")), true, "Fokus zurück auf den Knopf");
+      // Zeile am Ende des Inhalts mit denselben Wegen
+      const zeile = page.locator(".teilen-zeile");
+      assert.equal(await zeile.locator(".teilen-kopieren").isVisible(), true, pfad);
+      assert.match(await zeile.locator(".teilen-mail").getAttribute("href"), /^mailto:\?subject=/);
+    }
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+  // Karte: Menü „Teilen“ teilt die aktuelle Ansicht (Adresse mit Gebiet), dazu das Material
+  for (const width of [1440, 390]) {
+    const page = await open(SITE, "?gebiet=ortsteil:gertenbach", { width, height: 844 });
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.locator('.nav [data-mega="mega-teilen"]').click();
+    const panel = page.locator("#mega-teilen");
+    assert.equal(await panel.isVisible(), true);
+    await panel.locator(".teilen-kopieren").click();
+    await page.waitForFunction(() => document.querySelector("#mega-teilen .teilen-status").textContent !== "");
+    const ansicht = await page.evaluate(() => location.href);
+    assert.match(ansicht, /gebiet=ortsteil(%3A|:)gertenbach/);
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), ansicht);
+    assert.ok((await panel.locator(".teilen-mail").getAttribute("href")).includes(encodeURIComponent(ansicht)));
+    assert.equal(await panel.locator('a[href="teilen/"]').isVisible(), true);
+    assert.deepEqual(await axe(page), [], `Karte, Menü Teilen bei ${width} px`);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
 test("Termine: kommende Sitzungen mit Tagesordnung", async () => {
   const page = await open(SITE);
   await page.locator('[data-mega="mega-politik"]').click();

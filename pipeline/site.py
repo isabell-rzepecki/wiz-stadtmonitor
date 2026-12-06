@@ -39,6 +39,8 @@ def build(out=config.SITE_OUT, mit_daten=True):
         themen_link_entfernen(out / "index.html")
     fusszeilen_einsetzen(out)
     stadtname_ausfuellen(out)
+    # Teilen: Knopf im Seitenkopf und Zeile am Ende der Textseiten (nach dem Stadtnamen, damit der Titel stimmt)
+    teilen_einsetzen(out)
     vorschau_ausfuellen(out)
     suchmaschinen(out)
     # Fehlerseite: GitHub Pages liefert sie für jeden Pfad aus, ein relativer Link führte dort ins Leere
@@ -116,6 +118,67 @@ def fusszeilen_einsetzen(out):
         hier = rel.as_posix()
         hier = hier[: -len("index.html")] if hier.endswith("index.html") else hier
         seite.write_text(muster.sub(lambda _: fusszeile(vor, hier), text, count=1), encoding="utf-8")
+
+
+# Teilen (06.12.2026): oben ein Knopf neben „Zur Karte“, unten eine Zeile am Ende des Inhalts. Link kopieren und das
+# Teilen-Menü des Geräts setzt site/teilen-knopf.js frei; der E-Mail-Link funktioniert auch ohne Skript.
+TEILEN_SYMBOL = ('<svg class="teilen-symbol" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">'
+                 '<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v7A1.5 1.5 0 0 0 6.5 21h11a1.5 '
+                 '1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5H16"/></svg>')
+# Seiten mit eigener Ansicht in der Adresse (Ortsteil, 2D/3D): geteilt wird die Adresse im Moment des Klicks
+TEILEN_ANSICHT = ("wohnen.html",)
+# Seiten ohne Zeile am Ende: das Teilen-Material selbst
+TEILEN_OHNE_ZEILE = ("teilen/index.html",)
+
+
+def teilen_mailto(titel, url):
+    """mailto-Adresse ohne Empfänger: Betreff ist der Seitentitel, im Text Titel und Adresse."""
+    text = f"{titel}\r\n{url}" if url else titel  # Zeilenumbruch nach RFC 6068
+    return "mailto:?" + urllib.parse.urlencode({"subject": titel, "body": text}, quote_via=urllib.parse.quote)
+
+
+def teilen_baustein(klasse, titel, url, ansicht=False):
+    """Knöpfe zum Teilen; klasse ist teilen-feld (Aufklappmenü oben) oder teilen-zeile (Ende der Seite)."""
+    e = lambda s: html.escape(s, quote=True)
+    attr = f' data-titel="{e(titel)}"' + (f' data-url="{e(url)}"' if url and not ansicht else "") + (" data-ansicht" if ansicht else "")
+    knoepfe = ('<button type="button" class="teilen-aktion teilen-kopieren" hidden>Link kopieren</button>'
+               f'<a class="teilen-aktion teilen-mail" href="{e(teilen_mailto(titel, url))}">Per E-Mail senden</a>'
+               '<button type="button" class="teilen-aktion teilen-apps" hidden>Weitere Apps …</button>')
+    status = '<span class="teilen-status" role="status" aria-live="polite"></span>'
+    if klasse == "teilen-feld":
+        return f'<div class="teilen teilen-feld"{attr}>{knoepfe}{status}</div>'
+    return (f'\n    <div class="teilen teilen-zeile"{attr}>\n      <p class="teilen-label">{TEILEN_SYMBOL}Diese Seite teilen</p>\n'
+            f'      <div class="teilen-knoepfe">{knoepfe}</div>\n      {status}\n    </div>\n  ')
+
+
+def teilen_einsetzen(out):
+    """Setzt in alle Textseiten mit Rückweg „Zur Karte“ (statische und erzeugte, ohne den internen Bereich) den Teilen-Knopf
+    im Seitenkopf, die Zeile am Ende des Inhalts und das Skript ein. Läuft nach stadtname_ausfuellen (Titel mit Stadtname)."""
+    basis = config.SITE_URL.rstrip("/") + "/" if config.SITE_URL else ""
+    zurueck = re.compile(r'<a class="page-back"[^>]*>.*?</a>', re.S)
+    for seite in out.rglob("*.html"):
+        rel = seite.relative_to(out)
+        if rel.parts[0] in ("intern", "data"):
+            continue
+        text = seite.read_text(encoding="utf-8")
+        if 'class="page-back"' not in text or 'class="teilen-menue"' in text:
+            continue
+        datei = rel.as_posix()
+        vor = "../" * (len(rel.parts) - 1)
+        titel = re.search(r"<title>(.*?)</title>", text, re.S)
+        titel = html.unescape(titel.group(1).strip()) if titel else f"Stadtmonitor {config.STADT['stadt']['name']}"
+        url = basis + datei.removesuffix("index.html") if basis else ""
+        ansicht = datei in TEILEN_ANSICHT
+        menue = ('<div class="kopf-aktionen">\n      <details class="teilen-menue">\n'
+                 f'        <summary class="page-back teilen-knopf">{TEILEN_SYMBOL}<span class="teilen-wort">Teilen</span></summary>\n'
+                 f'        {teilen_baustein("teilen-feld", titel, url, ansicht)}\n      </details>\n      ')
+        text = zurueck.sub(lambda m: menue + m.group(0) + "\n    </div>", text, count=1)
+        if datei not in TEILEN_OHNE_ZEILE:
+            text = re.sub(r'(<main class="page[" ][^>]*>.*?)(\s*</main>)',
+                          lambda m: m.group(1) + teilen_baustein("teilen-zeile", titel, url, ansicht) + m.group(2).lstrip(),
+                          text, count=1, flags=re.S)
+        text = text.replace("</body>", f'  <script src="{vor}teilen-knopf.js" defer></script>\n</body>', 1)
+        seite.write_text(text, encoding="utf-8")
 
 
 def stadtname_ausfuellen(out):
