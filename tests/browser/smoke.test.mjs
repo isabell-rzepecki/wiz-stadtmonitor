@@ -141,9 +141,9 @@ test("Nur eigene Domain: Datenquellen als Seite, interner Bereich, Hinweise per 
   }
   const page = await open(SITE);
   assert.match(await page.locator("#cta-report").getAttribute("href"), /^mailto:/);
-  // Hauptmenü nach Fragen der Nutzenden: Politik, Stadt in Zahlen, Über (mit Hinweis, Daten und Quellen), Teilen
+  // Hauptmenü nach Fragen der Nutzenden: Politik, Themen (im Test freigeschaltet), Stadt in Zahlen, Über (mit Hinweis, Daten und Quellen), Teilen
   if (await page.locator('.nav [data-mega="mega-politik"] span').first().isVisible())
-    assert.deepEqual((await page.locator(".nav .menu-btn span:not(.visually-hidden)").allTextContents()).map((s) => s.trim()), ["Politik", "Stadt in Zahlen", "Über", "Teilen"]);
+    assert.deepEqual((await page.locator(".nav .menu-btn span:not(.visually-hidden)").allTextContents()).map((s) => s.trim()), ["Politik", "Themen", "Stadt in Zahlen", "Über", "Teilen"]);
   assert.equal(await page.locator("#mega-ueber #cta-report, #mega-ueber #about-open, #mega-ueber #sources").count(), 3);
   // Tastatur und Maus: Menüknöpfe mit Hinweis; Ortsteil auf der Karte mit Tab und Eingabe wählbar, mit Hinweis beim Fokus
   assert.match(await page.locator('.nav [data-mega="mega-stadt"]').getAttribute("title"), /Ortsteile, Wohnen/);
@@ -376,6 +376,38 @@ test("Teilen: Knopf im Seitenkopf und Zeile am Ende der Textseiten, aktuelle Ans
     assert.deepEqual(page.errors, []);
     await page.close();
   }
+});
+
+test("Wege zu den Themenseiten: Menü „Themen“ mit einer Karte je Thema, Themen je Ortsteil und Gremium, ohne Verstöße und ohne seitliches Scrollen bei 1440, 390 und 320 px", async () => {
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    const page = await open(SITE, "", { width, height });
+    await page.locator('.nav [data-mega="mega-themen"]').click();
+    const panel = page.locator("#mega-themen");
+    assert.equal(await panel.isVisible(), true);
+    assert.equal(await panel.locator("a.thema-karte").count(), 6, "fünf Themen und „Alle Themen“");
+    assert.equal(await panel.locator('a.thema-karte[href="thema/haushalt-finanzen/"] .card-title').textContent(), "Haushalt und Finanzen");
+    assert.deepEqual(await axe(page), [], `Menü Themen bei ${width} px`);
+    // Menüleiste: alle fünf Punkte im Bild
+    const raus = await page.evaluate(() => [...document.querySelectorAll(".nav .menu-btn")].filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5; }).length);
+    assert.equal(raus, 0, `Menüpunkte im Bild bei ${width} px`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await panel.locator('a.thema-karte[href="thema/"]').click();
+    await page.waitForURL(/\/thema\/$/);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, bypassCSP: true });  // axe als Skript
+  // Gremien: die Testdaten ordnen keine Sitzung einem Gremium zu; die Gremienseiten prüft tests/test_themen.py
+  for (const pfad of ["ortsteil/gertenbach/"]) {
+    await page.goto(SITE + pfad, { waitUntil: "load" });
+    const verweis = page.locator(".themen-verweis");
+    assert.equal(await verweis.count(), 1, pfad);
+    assert.ok(await verweis.locator("li a").count() >= 1, pfad);
+    assert.match(await verweis.locator("li a").first().getAttribute("href"), /^\.\.\/\.\.\/thema\/[a-z-]+\/$/);
+    assert.deepEqual(await axe(page), [], pfad);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, pfad);
+  }
+  await page.close();
 });
 
 test("Termine: kommende Sitzungen mit Tagesordnung", async () => {

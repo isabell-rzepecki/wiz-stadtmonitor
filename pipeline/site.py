@@ -63,7 +63,7 @@ def build(out=config.SITE_OUT, mit_daten=True):
 
 
 # Fußzeile der Textseiten: eine Vorlage für alle Unterseiten (statische und erzeugte), relative Pfade je Tiefe
-FUSS_ENTDECKEN = (("./", "Karte"), ("ortsteile/", "Ortsteile"), ("sitzungen/", "Sitzungen"), ("gremien/", "Gremien"),
+FUSS_ENTDECKEN = (("./", "Karte"), ("ortsteile/", "Ortsteile"), ("sitzungen/", "Sitzungen"), ("gremien/", "Gremien"), ("thema/", "Themen"),
                   ("wohnen.html", "Wohnen und Eigentum"), ("teilen/", "Teilen"))
 FUSS_UEBER = (("einfache-sprache.html", "Einfache Sprache"), ("barrierefreiheit.html", "Barrierefreiheit"),
               ("quellen.html", "Datenquellen"), ("impressum.html", "Impressum"), ("datenschutz.html", "Datenschutz"))
@@ -74,9 +74,11 @@ FUSS_BADGES = (("Nichtkommerziell", "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 
 FUSS_SATZ = "Beschlüsse, Anträge und Termine der Stadtverordneten sowie Daten zu Wohnen und Bevölkerung auf einer Karte."
 
 
-def fusszeile(vor="", hier=""):
-    """HTML der Fußzeile; vor ist der Weg zur Wurzel (z. B. "../../"), hier die eigene Seite (z. B. "sitzungen/")."""
+def fusszeile(vor="", hier="", mit_themen=False):
+    """HTML der Fußzeile; vor ist der Weg zur Wurzel (z. B. "../../"), hier die eigene Seite (z. B. "sitzungen/").
+    „Themen“ nur, wenn es die Themenseiten gibt (mit_themen)."""
     def liste(eintraege):
+        eintraege = [x for x in eintraege if mit_themen or x[0] != "thema/"]
         return "".join(f'<li><a href="{(vor + ziel) if ziel != "./" else (vor or "./")}"{' aria-current="page"' if ziel == hier else ""}>{name}</a></li>'
                        for ziel, name in eintraege)
     kontakt = config.STADT.get("projekt", {}).get("kontakt")
@@ -107,6 +109,7 @@ def fusszeile(vor="", hier=""):
 def fusszeilen_einsetzen(out):
     """Ersetzt die Fußzeile (<footer class="page-foot">…</footer>) aller Textseiten durch die gemeinsame Vorlage."""
     muster = re.compile(r'<footer class="page-foot">.*?</footer>', re.S)
+    mit_themen = (out / "thema" / "index.html").exists()
     for seite in out.rglob("*.html"):
         rel = seite.relative_to(out)
         if rel.parts[0] in ("intern", "data"):
@@ -117,7 +120,7 @@ def fusszeilen_einsetzen(out):
         vor = "../" * (len(rel.parts) - 1)
         hier = rel.as_posix()
         hier = hier[: -len("index.html")] if hier.endswith("index.html") else hier
-        seite.write_text(muster.sub(lambda _: fusszeile(vor, hier), text, count=1), encoding="utf-8")
+        seite.write_text(muster.sub(lambda _: fusszeile(vor, hier, mit_themen), text, count=1), encoding="utf-8")
 
 
 # Teilen (06.12.2026): oben ein Knopf neben „Zur Karte“, unten eine Zeile am Ende des Inhalts. Link kopieren und das

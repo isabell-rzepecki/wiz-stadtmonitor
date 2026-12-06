@@ -21,6 +21,10 @@
     if (!ok) throw new Error("kopieren");
   }
 
+  // E-Mail-Links folgen der Adresse: bei jedem Klick (auch beim Öffnen des Menüs) neu gesetzt
+  const setzer = [];
+  document.addEventListener("click", () => setzer.forEach((f) => f()), true);
+
   document.querySelectorAll(".teilen").forEach((box) => {
     // data-ansicht (Karte): die Ansicht mit Ausschnitt, Ebenen und gewähltem Vorgang, also die Adresse im Moment des
     // Klicks; sonst die kanonische Adresse der Seite
@@ -41,6 +45,7 @@
     if (mail) {
       const setze = () => { mail.href = mailto(titel(), url()); };
       setze();
+      setzer.push(setze);
       mail.addEventListener("pointerdown", setze);
       mail.addEventListener("focus", setze);
       mail.addEventListener("click", setze);

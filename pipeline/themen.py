@@ -288,9 +288,10 @@ def erzeugen(out, mit_daten=True):
         return []
     heute = _stand(daten).isoformat()
     stand = (daten.get("meta") or {}).get("generated_at") or f"{heute}T00:00:00Z"
-    pfade, karten = [], []
+    pfade, karten, zuordnung = [], [], {}
     for t in frei:
         straenge = zuordnen(t, daten)
+        zuordnung[t["key"]] = {v.get("reference") or id(v): v for liste in straenge.values() for v in liste}
         inhalt, n = body(t, straenge, daten, heute)
         ziel = out / PFAD / t["key"] / "index.html"
         ziel.parent.mkdir(parents=True, exist_ok=True)
@@ -313,7 +314,73 @@ def erzeugen(out, mit_daten=True):
     ziel = out / PFAD / "index.html"
     ziel.write_text(_seite("Themen", "Themenseiten: Vorgänge der Gremien nach Thema, mit nächsten Sitzungen und "
                            "Quellenangabe.", "../", inhalt), encoding="utf-8")
+    menue_einsetzen(out / "index.html", frei, zuordnung)
+    verweise_einsetzen(out, frei, zuordnung, daten)
     return [f"{PFAD}index.html"] + pfade
+
+
+# --- Wege zu den Themenseiten (Entscheidung des Auftraggebers 06.12.2026): Menü „Themen“ der Karte, Fußzeile
+# (pipeline/site.py) und je Ortsteil und Gremium die Themen mit ihren Vorgängen ------------------------------------
+
+def _seit_text():
+    seit = _cfg().get("seit")
+    return f" seit {datum(seit)}" if seit else ""
+
+
+def menue_einsetzen(seite, frei, zuordnung):
+    """Karten der freigegebenen Themen in das Menü „Themen“ der Karte (Platzhalter <!-- themen-kacheln -->)."""
+    if not seite.exists():
+        return
+    karten = [f'        <a class="card thema-karte" href="{PFAD}{t["key"]}/"{_farbe(t)}>'
+              f'<span class="card-icon">{icon(t.get("symbol"))}</span>'
+              f'<span class="card-title">{e(t["titel"])}</span>'
+              f'<span class="card-text">{len(zuordnung[t["key"]])} Vorgänge{_seit_text()}</span></a>' for t in frei]
+    karten.append(f'        <a class="card thema-karte" href="{PFAD}"><span class="card-icon">{icon("themen")}</span>'
+                  '<span class="card-title">Alle Themen</span>'
+                  '<span class="card-text">Übersicht der Themenseiten mit nächsten Sitzungen und Kalender</span></a>')
+    inhalt = (sprite(["themen"] + [t.get("symbol") for t in frei]).strip() + '\n      <div class="cards cards-3">\n'
+              + "\n".join(karten) + "\n      </div>")
+    text = seite.read_text(encoding="utf-8")
+    seite.write_text(text.replace("<!-- themen-kacheln -->", inhalt, 1), encoding="utf-8")
+
+
+def _verweis(frei, zuordnung, passt, satz, vor="../../"):
+    """Zeile mit den Themen, in denen Vorgänge dieser Seite stehen (mit Anzahl); leer, wenn es keine gibt."""
+    zahlen = [(t, sum(1 for v in zuordnung[t["key"]].values() if passt(v))) for t in frei]
+    zahlen = [(t, n) for t, n in zahlen if n]
+    if not zahlen:
+        return ""
+    punkte = "".join(f'<li{_farbe(t)}><a href="{vor}{PFAD}{t["key"]}/">{icon(t.get("symbol"))}{e(t["titel"])}'
+                     f'<span class="thema-anzahl">{n}</span></a></li>' for t, n in zahlen)
+    return (f'\n    <nav class="themen-verweis" aria-label="Themen">{sprite([t.get("symbol") for t, _ in zahlen]).strip()}'
+            f'<p>{satz}</p><ul>{punkte}</ul></nav>')
+
+
+def _nach_einleitung(seite, block):
+    """Block nach dem ersten Absatz „einleitung“ der Seite einsetzen (einmal)."""
+    if not block or not seite.exists():
+        return
+    text = seite.read_text(encoding="utf-8")
+    if 'class="themen-verweis"' in text:
+        return
+    text = re.sub(r'(<p class="einleitung">.*?</p>)', lambda m: m.group(1) + block, text, count=1, flags=re.S)
+    seite.write_text(text, encoding="utf-8")
+
+
+def verweise_einsetzen(out, frei, zuordnung, daten):
+    """Je Ortsteil und je Gremium die Themen mit Anzahl der Vorgänge (Ortsbezug bzw. beraten im Gremium)."""
+    gremium = _gremien_je_sitzung(daten)
+    seit = _seit_text()
+    for o in config.STADT.get("ortsteile") or ():
+        name = o["name"]
+        _nach_einleitung(out / "ortsteil" / o["slug"] / "index.html", _verweis(
+            frei, zuordnung, lambda v: any(l.get("ortsteil") == name for l in v.get("locations") or ()),
+            f"Vorgänge mit Bezug zu {e(name)} nach Thema{seit}. Die Themenseiten zeigen die ganze Stadt."))
+    for g in config.STADT.get("gremien") or ():
+        gid = g["id"]
+        _nach_einleitung(out / "gremium" / gid.lower() / "index.html", _verweis(
+            frei, zuordnung, lambda v: any(gremium.get(s.get("sitzung")) == gid for s in v.get("process") or ()),
+            f"Vorgänge dieses Gremiums nach Thema{seit}. Die Themenseiten zeigen alle Gremien."))
 
 
 # --- Prüfbogen ------------------------------------------------------------------------------------------------------

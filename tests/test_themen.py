@@ -195,6 +195,52 @@ class Seiten(unittest.TestCase):
         self.assertIn('<span class="kachel-titel">Bauen, Verkehr und Umwelt</span><span class="kachel-zahl">5 Vorgänge</span>',
                       uebersicht)
 
+    def test_wege_zu_den_themen(self):
+        # Menü „Themen“ der Karte mit je einer Karte pro Thema; je Ortsteil und Gremium die Themen mit Anzahl (06.12.2026)
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        daten = copy.deepcopy(DATEN)
+        daten["vorgaenge"][0]["locations"] = [{"ortsteil": "Gertenbach"}]
+        export, out = Path(tmp.name) / "export", Path(tmp.name) / "out"
+        export.mkdir()
+        (export / "vorgaenge.json").write_text(json.dumps(daten), encoding="utf-8")
+        out.mkdir()
+        (out / "index.html").write_text((config.SITE_SRC / "index.html").read_text(encoding="utf-8"), encoding="utf-8")
+        einleitung = '<main class="page" id="inhalt">\n    <h1>X</h1>\n    <p class="einleitung">Text.</p>\n  </main>'
+        for pfad in ("ortsteil/gertenbach", "ortsteil/albshausen", "gremium/bv", "gremium/stvv"):
+            (out / pfad).mkdir(parents=True)
+            (out / pfad / "index.html").write_text(einleitung, encoding="utf-8")
+        cfg = copy.deepcopy(config.STADT)
+        cfg["themen"]["freigegeben"] = ["bauen-verkehr-umwelt", "haushalt-finanzen"]
+        with mock.patch.object(config, "EXPORT", export), mock.patch.object(config, "STADT", cfg):
+            themen.erzeugen(out)
+            themen.erzeugen(out)  # ein zweiter Lauf setzt nichts doppelt ein
+        index = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn('data-mega="mega-themen"', index)
+        self.assertNotIn("<!-- themen-kacheln -->", index)
+        self.assertIn('<a class="card thema-karte" href="thema/bauen-verkehr-umwelt/" style="--thema: #9a5200">', index)
+        self.assertIn('<span class="card-text">5 Vorgänge seit 1. Juli 2024</span>', index)
+        self.assertIn('<a class="card thema-karte" href="thema/">', index)
+        self.assertNotIn("soziales-familie", index.split('id="mega-themen"')[1].split("</section>")[0])
+        self.assertIn('<symbol id="sym-muenzen"', index)
+        # Gertenbach: A/1 (Brücke) steht unter Bauen; Albshausen ohne Vorgang ohne Zeile
+        ortsteil = (out / "ortsteil" / "gertenbach" / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(ortsteil.count('<nav class="themen-verweis" aria-label="Themen">'), 1)
+        self.assertLess(ortsteil.index('class="einleitung"'), ortsteil.index("themen-verweis"))
+        self.assertIn('<li style="--thema: #9a5200"><a href="../../thema/bauen-verkehr-umwelt/">', ortsteil)
+        self.assertIn('Bauen, Verkehr und Umwelt<span class="thema-anzahl">1</span>', ortsteil)
+        self.assertIn("Vorgänge mit Bezug zu Gertenbach nach Thema seit 1. Juli 2024", ortsteil)
+        self.assertNotIn("themen-verweis", (out / "ortsteil" / "albshausen" / "index.html").read_text(encoding="utf-8"))
+        # Bauausschuss: A/1, A/2 (BV) und A/3, A/9 nur im früheren Ausschuss (BV-2021), also 2 Vorgänge hier
+        gremium = (out / "gremium" / "bv" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('Bauen, Verkehr und Umwelt<span class="thema-anzahl">2</span>', gremium)
+        self.assertIn("Vorgänge dieses Gremiums nach Thema", gremium)
+
+    def test_fusszeile_mit_themen(self):
+        self.assertIn('href="../thema/">Themen</a>', site.fusszeile("../", "", mit_themen=True))
+        self.assertNotIn("thema/", site.fusszeile("../", ""))
+        self.assertIn('href="thema/" aria-current="page">Themen', site.fusszeile("", "thema/", mit_themen=True))
+
     def test_menue_und_sitemap_ohne_freigabe(self):
         cfg = copy.deepcopy(config.STADT)
         cfg["themen"]["freigegeben"] = []
@@ -203,6 +249,8 @@ class Seiten(unittest.TestCase):
             index = (out / "index.html").read_text(encoding="utf-8")
             self.assertNotIn('href="thema/"', index)
             self.assertNotIn("<!-- themen -->", index)
+            self.assertNotIn("mega-themen", index)
+            self.assertNotIn('href="thema/"', (out / "impressum.html").read_text(encoding="utf-8"))
             self.assertNotIn("/thema/", (out / "sitemap.xml").read_text(encoding="utf-8"))
 
 
