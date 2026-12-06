@@ -141,9 +141,11 @@ def zeile(v, d, letzter, vor, karte, heute, ortsteil=None):
 
 def nav(abschnitte, gruppen, trenner, filter_text):
     """Navigation „Auf dieser Seite“: Filterfeld (nur mit Skript sichtbar), Abschnitte der Seite und, nach dem Trenner,
-    die Gruppen (Monate) mit Zahl. `abschnitte`: [(Anker, Text)], `gruppen`: [(Anker, Text, Zahl)]."""
+    die Gruppen (Monate) mit Zahl. `abschnitte`: [(Anker, Text)], `gruppen`: [(Anker, Text, Zahl)] oder
+    [(Anker, Text, Zahl, Icon)] mit fertigem SVG-Verweis (Themenseiten)."""
     weitere = "".join(f'<li class="sn-weitere"><a href="#{k}">{e(t)}</a></li>' for k, t in abschnitte)
-    teile = "".join(f'<li><a href="#{k}">{e(t)} <span>{n}</span></a></li>' for k, t, n in gruppen)
+    teile = "".join(f'<li><a href="#{g[0]}">{g[3] if len(g) > 3 else ""}{e(g[1])} <span>{g[2]}</span></a></li>'
+                    for g in gruppen)
     trenn = f'<li class="sn-trenner" aria-hidden="true">{e(trenner)}</li>' if gruppen else ""
     return (f'    <nav class="seiten-nav" aria-labelledby="sn-h"><h2 id="sn-h">Auf dieser Seite</h2>\n'
             f'      <p class="sn-filter" hidden><label for="sn-suche">{e(filter_text)}</label><input id="sn-suche" type="search" '

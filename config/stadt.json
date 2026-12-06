@@ -1459,14 +1459,15 @@
     ]
   },
   "themen": {
-    "_hinweis": "Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, Entscheidungen 05.12.2026): je Thema Stränge mit festen Regeln aus Gremium und Wörtern im Titel, erste passende Regel gilt. Regel: titel (regulärer Ausdruck, ohne Groß- und Kleinschreibung, auch auf die Titel der Tagesordnungspunkte), gremien (Kennungen; beide Angaben zusammen: beides muss zutreffen), plaene (true: Vorgang mit Bebauungsplan oder FNP). sonst: Strang für Vorgänge aus den Gremien des Themas ohne Treffer, wenn auch keine Regel eines anderen Themas zutrifft. ohne (regulärer Ausdruck): am Thema schließt er Vorgänge ganz aus, an einer Regel nur diese Regel. Regeln angepasst nach der Prüfung der Stichprobe von Hand (06.12.2026). Seiten und Kalender nur für Themen in freigegeben (nach Prüfung der Stichprobe von Hand, tools/themen_pruefbogen.py).",
+    "_hinweis": "Themenseiten (pipeline/themen.py; Übernahme aus dem Ratsatlas, Entscheidungen 05.12.2026): je Thema Stränge mit festen Regeln aus Gremium und Wörtern im Titel, erste passende Regel gilt. Regel: titel (regulärer Ausdruck, ohne Groß- und Kleinschreibung, auch auf die Titel der Tagesordnungspunkte), gremien (Kennungen; beide Angaben zusammen: beides muss zutreffen), plaene (true: Vorgang mit Bebauungsplan oder FNP). sonst: Strang für Vorgänge aus den Gremien des Themas ohne Treffer, wenn auch keine Regel eines anderen Themas zutrifft. ohne (regulärer Ausdruck): am Thema schließt er Vorgänge ganz aus, an einer Regel nur diese Regel. Regeln angepasst nach der Prüfung der Stichprobe von Hand (06.12.2026). symbol (Icon, pipeline/symbole.py) und farbe (Kopf der Themenseite) je Thema, symbol je Strang. Seiten und Kalender nur für Themen in freigegeben (nach Prüfung der Stichprobe von Hand, tools/themen_pruefbogen.py).",
     "freigegeben": ["bauen-verkehr-umwelt", "soziales-familie-jugend-sport", "stadtentwicklung-tourismus-kultur", "haushalt-finanzen", "feuerwehr-sicherheit"],
     "seit": "2024-07-01",
     "liste": [
       {
         "key": "bauen-verkehr-umwelt", "kandidat": "bau|weg|platz|gebäude|anlage|gelände|fläche|licht|kanal|park|lärm",
         "titel": "Bauen, Verkehr und Umwelt",
-        "symbol": "home",
+        "symbol": "bauen",
+        "farbe": "#9a5200",
         "lead": "Welche Vorgänge betreffen Bebauungspläne, Bauvorhaben, Straßen und Wege, Energie und Umwelt in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
         "gremien": [
           "BV",
@@ -1475,26 +1476,31 @@
         "straenge": [
           {
             "key": "bauleitplanung",
+            "symbol": "plan",
             "titel": "Bauleitplanung",
             "grund": "Bebauungsplan oder Flächennutzungsplan (Plannummer erkannt oder im Titel genannt)"
           },
           {
             "key": "energie-umwelt",
+            "symbol": "blatt",
             "titel": "Energie, Klima und Umwelt",
             "grund": "Titel nennt Energie, Wärme, Photovoltaik, Klima, Umwelt, Wald, Bäume, Gewässer, Abwasser, Abfall, Luft o. Ä."
           },
           {
             "key": "verkehr",
+            "symbol": "strasse",
             "titel": "Straßen, Wege und Verkehr",
             "grund": "Titel nennt Straßen (nicht nur als Adresse), Wege, Radverkehr, Parken, Verkehr, Bus, Brücke, Mobilität o. Ä."
           },
           {
             "key": "bauvorhaben",
+            "symbol": "gebaeude",
             "titel": "Bauvorhaben, Gebäude und Grundstücke",
             "grund": "Titel nennt Sanierung, Neubau, Umbau, Baugebiet, Erschließung, Grundstück o. Ä."
           },
           {
             "key": "bauen-weitere",
+            "symbol": "weitere",
             "titel": "Weitere Vorgänge aus dem Bauausschuss",
             "grund": "beraten im Bau-, Verkehrs-, Umwelt- und Energieausschuss (bis März 2026 Bau- und Verkehrsausschuss), ohne eines der Merkmale oben"
           }
@@ -1527,7 +1533,8 @@
       {
         "key": "soziales-familie-jugend-sport", "kandidat": "familie|eltern|alter|verein|bürger|hilfe|gemeinschaft|spiel|freizeit|treff",
         "titel": "Soziales, Familie, Jugend und Sport",
-        "symbol": "people",
+        "symbol": "menschen",
+        "farbe": "#8a3f7a",
         "lead": "Welche Vorgänge betreffen Kinder, Jugendliche, Familien, Seniorinnen und Senioren, Integration und Sport in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
         "gremien": [
           "SozA",
@@ -1539,21 +1546,25 @@
         "straenge": [
           {
             "key": "kinder-jugend",
+            "symbol": "drachen",
             "titel": "Kinder, Jugend und Schule",
             "grund": "Titel nennt Kita, Kinder, Jugend, Schule, Spielplatz, Betreuung o. Ä."
           },
           {
             "key": "soziales",
+            "symbol": "herz",
             "titel": "Senioren, Soziales und Integration",
             "grund": "Titel nennt Senioren, Soziales, Integration, Pflege (Alten- und Krankenpflege), Gesundheit, Inklusion, Ehrenamt, Generationen o. Ä."
           },
           {
             "key": "sport",
+            "symbol": "ball",
             "titel": "Sport und Freizeit",
             "grund": "Titel nennt Sport, Turnhalle, Schwimmbad, Freibad, Sportplatz, Pumptrack o. Ä."
           },
           {
             "key": "soziales-weitere",
+            "symbol": "weitere",
             "titel": "Weitere Vorgänge aus Sozialausschuss und Beiräten",
             "grund": "beraten im Sozialausschuss, im Jugendrat, Seniorenrat oder Ausländerbeirat, ohne eines der Merkmale oben"
           }
@@ -1579,7 +1590,8 @@
       {
         "key": "stadtentwicklung-tourismus-kultur", "kandidat": "markt|zentrum|dorf|entwicklung|konzept|fest|kunst|geschichte|gäste|attraktiv",
         "titel": "Stadtentwicklung, Tourismus und Kultur",
-        "symbol": "flag",
+        "symbol": "stadt",
+        "farbe": "#1f7a4d",
         "lead": "Welche Vorgänge betreffen die Entwicklung der Innenstadt und der Dörfer, Tourismus, Kultur und Feste in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
         "gremien": [
           "STE",
@@ -1588,16 +1600,19 @@
         "straenge": [
           {
             "key": "stadtentwicklung",
+            "symbol": "ort",
             "titel": "Innenstadt, Dorf- und Stadtentwicklung",
             "grund": "Titel nennt Stadtentwicklung, Innenstadt, Altstadt, Fußgängerzone, Dorfentwicklung, Dorfprojekte, Brachflächen, Leerstand, Einzelhandel, Gewerbe o. Ä."
           },
           {
             "key": "tourismus-kultur",
+            "symbol": "kirschen",
             "titel": "Tourismus, Kultur und Feste",
             "grund": "Titel nennt Tourismus, Kultur, Museum, Bibliothek, Kirschenmarkt, Feste, Städtepartnerschaft, Denkmal o. Ä."
           },
           {
             "key": "stadtentwicklung-weitere",
+            "symbol": "weitere",
             "titel": "Weitere Vorgänge aus dem Ausschuss",
             "grund": "beraten im Ausschuss für Stadtentwicklung, Tourismus und Kultur (bis März 2026 Stadtentwicklungs-, Umwelt- und Energieausschuss), ohne eines der Merkmale oben"
           }
@@ -1618,7 +1633,8 @@
       {
         "key": "haushalt-finanzen", "kandidat": "mittel|kosten|finanz|zuschuss|förder|kredit|darlehen|euro|ausgabe|einnahme|vergabe",
         "titel": "Haushalt und Finanzen",
-        "symbol": "chart",
+        "symbol": "muenzen",
+        "farbe": "#2f5d8a",
         "lead": "Welche Vorgänge betreffen den Haushalt, Nachträge, Jahresabschlüsse, über- und außerplanmäßige Ausgaben, Gebühren, Beiträge und Steuern in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
         "gremien": [
           "HFR",
@@ -1627,26 +1643,31 @@
         "straenge": [
           {
             "key": "haushalt",
+            "symbol": "beleg",
             "titel": "Haushalt, Nachträge und Jahresabschlüsse",
             "grund": "Titel nennt Haushalt, Nachtrag, Jahresabschluss, Investitionsprogramm, Mittel der Ortsbeiräte (Soforthilfemittel) o. Ä."
           },
           {
             "key": "ausgaben",
+            "symbol": "geldboerse",
             "titel": "Über- und außerplanmäßige Ausgaben",
             "grund": "Titel nennt eine über- oder außerplanmäßige Ausgabe oder Mittelbereitstellung"
           },
           {
             "key": "abgaben",
+            "symbol": "quittung",
             "titel": "Gebühren, Beiträge und Steuern",
             "grund": "Titel nennt Gebühren, Beiträge, Steuern, Hebesätze, Entgelte oder Satzungen mit Gebühren (Entwässerung, Straßenreinigung)"
           },
           {
             "key": "beteiligungen",
+            "symbol": "werk",
             "titel": "Stadtwerke, Eigenbetriebe und Beteiligungen",
             "grund": "Titel nennt Stadtwerke, Eigenbetrieb, Betriebsleitung, Wirtschaftsplan, Beteiligungsbericht, Zweckverband o. Ä."
           },
           {
             "key": "haushalt-weitere",
+            "symbol": "weitere",
             "titel": "Weitere Vorgänge aus dem Haupt- und Finanzausschuss",
             "grund": "beraten im Haupt-, Finanz-, Rechts-, Digitalisierungs- und Wirtschaftsausschuss (bis März 2026 Haupt-, Finanz- und Rechtsausschuss), ohne eines der Merkmale oben"
           }
@@ -1675,17 +1696,20 @@
       {
         "key": "feuerwehr-sicherheit", "kandidat": "brand|wehr|rettung|notfall|ordnung|unfall|gefahr|einsatz",
         "titel": "Feuerwehr und Sicherheit",
-        "symbol": "flag",
+        "symbol": "flamme",
+        "farbe": "#b8352e",
         "lead": "Welche Vorgänge betreffen die Feuerwehren, den Brand- und Katastrophenschutz und die öffentliche Sicherheit in {stadt}? Diese Seite ordnet die Tagesordnungspunkte aus den Einladungen und zeigt, wann und wo darüber beraten wird.",
         "gremien": [],
         "straenge": [
           {
             "key": "feuerwehr",
+            "symbol": "flamme",
             "titel": "Feuerwehr, Brand- und Katastrophenschutz",
             "grund": "Titel nennt Feuerwehr, Brandschutz, Gerätehaus, Löschfahrzeug, Katastrophenschutz, Krisen- und Notfallvorsorge o. Ä."
           },
           {
             "key": "sicherheit",
+            "symbol": "schild",
             "titel": "Öffentliche Sicherheit und Ordnung",
             "grund": "Titel nennt öffentliche Sicherheit, Gefahrenabwehr, Ordnungsbehörde, Polizei, Videoüberwachung o. Ä."
           }

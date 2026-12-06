@@ -118,6 +118,23 @@ class Zuordnung(unittest.TestCase):
         self.assertIn("A/8", gegen)                         # „bau“ im Titel, aber keine Regel
 
 
+class Symbole(unittest.TestCase):
+    def test_jedes_symbol_vorhanden(self):
+        from pipeline.symbole import SYMBOLE, icon, sprite
+        for t in themen.themen():
+            self.assertIn(t["symbol"], SYMBOLE, t["key"])
+            self.assertRegex(t["farbe"], r"^#[0-9a-f]{6}$")
+            for st in t["straenge"]:
+                self.assertIn(st["symbol"], SYMBOLE, st["key"])
+        self.assertEqual(icon("gibt-es-nicht"), "")
+        self.assertEqual(sprite(["gibt-es-nicht"]), "")
+        self.assertEqual(sprite(["herz", "herz"]).count("<symbol"), 1)
+
+    def test_farbe_nur_hexwert(self):
+        self.assertEqual(themen._farbe({"farbe": "red;background:url(x)"}), "")
+        self.assertEqual(themen._farbe({"farbe": "#1f7a4d"}), ' style="--thema: #1f7a4d"')
+
+
 class Seiten(unittest.TestCase):
     def _bauen(self, frei):
         tmp = tempfile.TemporaryDirectory()
@@ -146,8 +163,17 @@ class Seiten(unittest.TestCase):
         self.assertEqual(pfade, ["thema/index.html", "thema/bauen-verkehr-umwelt/index.html"])
         seite = (out / "thema" / "bauen-verkehr-umwelt" / "index.html").read_text(encoding="utf-8")
         self.assertIn("<h1>Bauen, Verkehr und Umwelt</h1>", seite)
-        self.assertIn("5 Vorgänge seit 1. Juli 2024, davon 3 mit Beratung seit Beginn der Wahlperiode", seite)
-        self.assertIn('<li><a href="#s-verkehr">Straßen, Wege und Verkehr <span>2</span></a></li>', seite)
+        # Kopf: Farbe und Icon des Themas, Kennzahlen; Icons nur als eingebettetes Sprite (kein Bild, kein Skript)
+        self.assertIn('<div class="thema" style="--thema: #9a5200">', seite)
+        self.assertIn('<header class="thema-kopf">', seite)
+        self.assertIn('<ul class="thema-zahlen"><li><b>5</b> Vorgänge seit 1. Juli 2024</li><li><b>3</b> mit Beratung '
+                      'seit Beginn der Wahlperiode am 1. April 2026</li><li>nächste Sitzung <b>15. Dezember 2026</b></li>',
+                      seite)
+        for name in ("bauen", "plan", "blatt", "strasse", "gebaeude", "weitere"):
+            self.assertIn(f'<symbol id="sym-{name}" viewBox="0 0 24 24">', seite)
+        self.assertNotIn("<img", seite.split('<main')[1])
+        self.assertIn('<li><a href="#s-verkehr"><svg class="icon" aria-hidden="true" focusable="false"><use '
+                      'href="#sym-strasse"/></svg>Straßen, Wege und Verkehr <span>2</span></a></li>', seite)
         self.assertIn("Grund: Titel nennt Straße", seite)
         # Trenner zwischen den Vorgängen seit Beginn der Wahlperiode und den älteren im selben Strang
         verkehr = seite[seite.index('id="s-verkehr"'):seite.index('id="s-bauvorhaben"')]
@@ -165,7 +191,9 @@ class Seiten(unittest.TestCase):
         self.assertIn("BEGIN:VCALENDAR", ics)
         self.assertIn("X-WR-CALNAME:Stadtmonitor: Bauen\\, Verkehr und Umwelt", ics)
         uebersicht = (out / "thema" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('<a href="bauen-verkehr-umwelt/">Bauen, Verkehr und Umwelt</a>', uebersicht)
+        self.assertIn('<li class="thema-kachel" style="--thema: #9a5200"><a href="bauen-verkehr-umwelt/">', uebersicht)
+        self.assertIn('<span class="kachel-titel">Bauen, Verkehr und Umwelt</span><span class="kachel-zahl">5 Vorgänge</span>',
+                      uebersicht)
 
     def test_menue_und_sitemap_ohne_freigabe(self):
         cfg = copy.deepcopy(config.STADT)
