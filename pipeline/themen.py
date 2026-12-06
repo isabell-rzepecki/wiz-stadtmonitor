@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 from datetime import date
 
 from . import abo, config
+from .symbole import icon, sprite
 from .ortsteilseiten import (MONATE, _daten, _seite, _sitzung, _punkte, _stand, datum, e, monatsname, nav, zeile)
 
 PFAD = "thema/"
@@ -168,11 +169,7 @@ def body(thema, straenge, daten, heute, vor="../../"):
     beginn = _wahlperiode_beginn()
     seit_wp = sum(1 for v in alle if beginn and _letzte(v)[0] >= beginn)
     titel_je = {s["key"]: s for s in thema["straenge"]}
-    teile = [f"    <h1>{e(thema['titel'])}</h1>",
-             f'    <p class="einleitung">{e(thema["lead"].format(stadt=stadt))}</p>',
-             f'    <p>{len(alle)} Vorgänge seit {e(datum(_cfg().get("seit") or "2024-07-01"))}'
-             + (f", davon {seit_wp} mit Beratung seit Beginn der Wahlperiode am {e(datum(beginn))}" if beginn else "")
-             + ".</p>"]
+    teile = [""]   # Kopf, sobald die nächste Sitzung feststeht
     # nächste Sitzungen: Gremien des Themas und Sitzungen mit einem zugeordneten Vorgang auf der Tagesordnung
     refs = {v.get("reference") for v in alle}
     je_sitzung = defaultdict(list)
@@ -183,6 +180,7 @@ def body(thema, straenge, daten, heute, vor="../../"):
     kommend = [s for s in sorted(daten.get("sitzungen") or (), key=lambda s: (s["date"], s.get("time") or ""))
                if s["date"] >= heute and (s.get("gremium_id") in eigene
                                           or any(x.get("reference") in refs for x in je_sitzung.get(s["id"], ())))]
+    teile[0] = kopf(thema, len(alle), seit_wp, beginn, kommend[0] if kommend else None)
     teile.append(f'    <h2 id="sitzungen">Nächste Sitzungen ({len(kommend)})</h2>')
     # Sitzungen anderer Gremien (etwa der Stadtverordnetenversammlung) nur mit den Punkten zum Thema
     def sitzung(s, offen):
@@ -206,7 +204,8 @@ def body(thema, straenge, daten, heute, vor="../../"):
     karte = f"{vor}"
     for key, liste in straenge.items():
         s = titel_je[key]
-        teile.append(f'    <section class="vl-monat" aria-labelledby="s-{key}"><h3 id="s-{key}">{e(s["titel"])} '
+        teile.append(f'    <section class="vl-monat" aria-labelledby="s-{key}"><h3 id="s-{key}">'
+                     f'{icon(s.get("symbol"), "icon strang-icon")}{e(s["titel"])} '
                      f'<span class="anzahl">{len(liste)}</span></h3><p class="klein">Grund: {e(s["grund"])}</p>')
         if liste:
             zeilen, getrennt = [], False
@@ -236,9 +235,33 @@ def body(thema, straenge, daten, heute, vor="../../"):
     teile.append(f'    <p><a href="{vor}">Zur Karte</a> · <a href="../">Alle Themen</a></p>')
     abschnitte = [("sitzungen", "Nächste Sitzungen"), ("verlauf", "Verlauf")] + \
                  ([("beteiligung", "Beteiligung")] if laufend else []) + [("vorgaenge", "Vorgänge")]
-    teile.insert(3, nav(abschnitte, [(f"s-{k}", titel_je[k]["titel"], len(x)) for k, x in straenge.items()],
-                        "Vorgänge nach Strang", "Vorgänge filtern"))
-    return "\n".join(teile), len(alle)
+    teile.insert(1, nav(abschnitte, [(f"s-{k}", titel_je[k]["titel"], len(x), icon(titel_je[k].get("symbol")))
+                                     for k, x in straenge.items()], "Vorgänge nach Strang", "Vorgänge filtern"))
+    namen = [thema.get("symbol")] + [s.get("symbol") for s in thema["straenge"]]
+    return "\n".join([f'    <div class="thema"{_farbe(thema)}>', sprite(namen)] + teile + ["    </div>"]), len(alle)
+
+
+def _farbe(thema):
+    """Farbe des Themas als CSS-Variable (nur Hexwerte aus der Konfiguration)."""
+    farbe = thema.get("farbe") or ""
+    return f' style="--thema: {farbe}"' if re.fullmatch(r"#[0-9a-fA-F]{6}", farbe) else ""
+
+
+def kopf(thema, n, seit_wp, beginn, naechste):
+    """Kopf der Themenseite: Band über die volle Breite der Inhaltskarte, Farbe des Themas, Icon groß als Wasserzeichen,
+    Titel, Einleitung und Kennzahlen."""
+    stadt = config.STADT["stadt"]["name"]
+    zahlen = [f'<li><b>{n}</b> Vorgänge seit {e(datum(_cfg().get("seit") or "2024-07-01"))}</li>']
+    if beginn:
+        zahlen.append(f'<li><b>{seit_wp}</b> mit Beratung seit Beginn der Wahlperiode am {e(datum(beginn))}</li>')
+    if naechste:
+        zahlen.append(f'<li>nächste Sitzung <b>{e(datum(naechste["date"]))}</b></li>')
+    return (f'    <header class="thema-kopf">{icon(thema.get("symbol"), "thema-wasserzeichen")}\n'
+            f'      <p class="thema-ober"><a href="../">Themen</a></p>\n'
+            f'      <div class="thema-titel"><span class="thema-icon">{icon(thema.get("symbol"))}</span>'
+            f'<h1>{e(thema["titel"])}</h1></div>\n'
+            f'      <p class="einleitung">{e(thema["lead"].format(stadt=stadt))}</p>\n'
+            f'      <ul class="thema-zahlen">{"".join(zahlen)}</ul>\n    </header>')
 
 
 def _kalender(thema, straenge, daten, stand):
@@ -276,12 +299,17 @@ def erzeugen(out, mit_daten=True):
                                "../../", inhalt), encoding="utf-8")
         (ziel.parent / "termine.ics").write_text(_kalender(t, straenge, daten, stand), encoding="utf-8", newline="")
         pfade.append(f"{PFAD}{t['key']}/index.html")
-        karten.append(f'      <li><a href="{t["key"]}/">{e(t["titel"])}</a> <span class="klein">{n} Vorgänge</span></li>')
-    inhalt = ("    <h1>Themen</h1>\n"
-              '    <p class="einleitung">Je Thema eine Seite: welche Vorgänge die Gremien der Stadt dazu beraten haben und '
+        karten.append(f'      <li class="thema-kachel"{_farbe(t)}><a href="{t["key"]}/">'
+                      f'<span class="thema-icon">{icon(t.get("symbol"))}</span>'
+                      f'<span class="kachel-titel">{e(t["titel"])}</span>'
+                      f'<span class="kachel-zahl">{n} Vorgänge</span></a></li>')
+    inhalt = ('    <div class="thema">\n' + sprite(["themen"] + [t.get("symbol") for t in frei]) + "\n"
+              f'    <header class="thema-kopf">{icon("themen", "thema-wasserzeichen")}\n'
+              f'      <div class="thema-titel"><span class="thema-icon">{icon("themen")}</span><h1>Themen</h1></div>\n'
+              '      <p class="einleitung">Je Thema eine Seite: welche Vorgänge die Gremien der Stadt dazu beraten haben und '
               "beraten werden, in wenigen Strängen, mit den nächsten Sitzungen und Quellenangabe. Die Zuordnung ist "
-              "abgeleitet und je Strang begründet.</p>\n"
-              '    <ul class="ortsteile">\n' + "\n".join(karten) + "\n    </ul>")
+              "abgeleitet und je Strang begründet.</p>\n    </header>\n"
+              '    <ul class="thema-kacheln">\n' + "\n".join(karten) + "\n    </ul>\n    </div>")
     ziel = out / PFAD / "index.html"
     ziel.write_text(_seite("Themen", "Themenseiten: Vorgänge der Gremien nach Thema, mit nächsten Sitzungen und "
                            "Quellenangabe.", "../", inhalt), encoding="utf-8")
