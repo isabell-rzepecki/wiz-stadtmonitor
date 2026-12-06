@@ -9,7 +9,8 @@ TMP="$(mktemp -d)"
 trap 'kill $(jobs -p) 2>/dev/null || true; rm -rf "$TMP"' EXIT
 cd "$ROOT"
 python3 -c "from pathlib import Path; from pipeline import site; site.build(Path('$TMP/leer'), mit_daten=False)"
-python3 -c "from pathlib import Path; from pipeline import site; site.build(Path('$TMP/test'), mit_daten=False)"
+# Menü „Themen“ bleibt stehen (Themenseiten folgen unten zu den Testdaten und füllen es)
+python3 -c "from pathlib import Path; from unittest import mock; from pipeline import site; mock.patch.object(site, 'themen_link_entfernen', lambda seite: None).start(); site.build(Path('$TMP/test'), mit_daten=False)"
 cp tests/fixtures/vorgaenge.json "$TMP/test/data/export/vorgaenge.json"
 # Seiten je Vorgang zu den Testdaten (pipeline/vorgangsseiten.py)
 python3 -c "from pathlib import Path; from unittest import mock; from pipeline import config, vorgangsseiten; mock.patch.object(config, 'EXPORT', Path('$TMP/test/data/export')).start(); vorgangsseiten.erzeugen(Path('$TMP/test'))"

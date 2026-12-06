@@ -175,3 +175,13 @@
 }
 .thema .sn-liste a { color: var(--thema); }
 .thema-kopf + h2, .thema-kopf + .seiten-nav + h2 { border-top: 0; padding-top: 0; }
+/* Themen je Ortsteil und Gremium (pipeline/themen.py, verweise_einsetzen): Chips in der Farbe des Themas mit Anzahl */
+.themen-verweis { margin: 14px 0 6px; }
+.page .themen-verweis p { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+.themen-verweis ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.page .themen-verweis li { --thema: var(--accent-ink); margin: 0; }
+.themen-verweis a { display: inline-flex; align-items: center; gap: 7px; padding: 5px 6px 5px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; line-height: 1.3;
+  text-decoration: none; color: var(--text); background: color-mix(in srgb, var(--thema) 9%, #fff); border: 1px solid color-mix(in srgb, var(--thema) 35%, transparent); }
+.themen-verweis a:hover { border-color: var(--thema); }
+.themen-verweis .icon { width: 16px; height: 16px; color: var(--thema); }
+.themen-verweis .thema-anzahl { min-width: 24px; padding: 1px 7px; border-radius: 999px; text-align: center; font-size: 13px; background: var(--thema); color: #fff; }

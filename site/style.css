@@ -139,6 +139,8 @@ a.menu-btn { text-decoration: none; }  /* Teilen: ein Link, sieht aus wie die Me
 @keyframes mega-in { from { opacity: 0; transform: translateY(-6px) scale(.99); } to { opacity: 1; transform: none; } }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
 .cards-3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+/* Politik und Stadt in Zahlen: vier Karten in zwei Zeilen zu je zwei */
+.cards-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .card {
   display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; align-content: start; gap: 6px; text-align: left; padding: 16px; border-radius: 18px; color: var(--text); text-decoration: none;
   background: var(--surface-strong); border: 1px solid var(--border-alt); box-shadow: 0 2px 8px rgba(26, 26, 26, 0.04); font: inherit;
@@ -645,3 +647,19 @@ path.leaflet-interactive:focus-visible { stroke: var(--accent-ink); stroke-width
 .card-actions .btn[hidden] { display: none; }
 .teilen-status { flex-basis: 100%; font-size: 14px; color: var(--text-muted); }
 .teilen-status:empty { display: none; }
+/* Menü „Themen“ (pipeline/themen.py, menue_einsetzen): je Thema eine Karte in der Farbe des Themas */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.thema-karte { --thema: var(--accent-ink); }
+.thema-karte .card-icon { background: var(--thema); color: #fff; }
+.thema-karte:hover { border-color: color-mix(in srgb, var(--thema) 45%, transparent); }
+.thema-karte .card-text { color: var(--text-muted); }
+@media (max-width: 900px) {
+  .mega .thema-karte { grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; row-gap: 0; align-items: center; padding: 10px 12px; }
+  .mega .thema-karte .card-icon { grid-row: span 2; width: 34px; height: 34px; }
+  .mega .thema-karte .card-text { font-size: 13px; }
+}
+/* Sehr schmale Handys: fünf Menüpunkte unten; lange Namen („Stadt in Zahlen“) brechen zweizeilig um */
+@media (max-width: 380px) {
+  .nav-group:not(.seg) .menu-btn { flex: 1 1 0; min-width: 0; white-space: normal; text-align: center; line-height: 1.1; }
+}
+@media (max-width: 900px) { .cards-2 { grid-template-columns: minmax(0, 1fr); } }
